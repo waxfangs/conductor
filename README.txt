@@ -1,0 +1,36 @@
+CONDUCTOR
+
+The Brick composes and conducts. The FM-1 (Tonitor) is the ensemble.
+Plug the FM-1 into the Brick with a USB-C data cable, launch Conductor,
+and listen. You shape the sound with the FM-1's own knobs; Conductor
+only sends notes.
+
+THE ENSEMBLE (Tonitor tracks)
+Track 1  strings  - drones, long low notes
+Track 2  winds    - pads, chords, ostinatos
+Track 3  soloist  - melodies
+Track 4  bells    - chimes, sparkles, arpeggios
+Track 5  bass     - bass lines
+Track 6  rhythm   - pulse and percussion (try RUSSOLO or DRUID)
+Not every programme uses every section.
+
+CONTROLS
+Left/Right (or Up/Down)  look at a section
+A                        cue it (it plays now / comes back in)
+B                        hush it, press again to bring it back
+Y (hold)                 crescendo
+L1 / R1                  sparser / fuller
+L2 / R2                  ensemble size (most notes at once, 3-12)
+X                        next programme
+Select                   new key
+Start                    concert mode on/off (moves through programmes)
+Select + Start           quit
+
+PROGRAMMES
+Stillness, Celestial, Vast, Drone Raga, Night, Tidal, Snowfall,
+Temple Bells, Koto Garden, Desert Modes, Minimal, Kosmische,
+Downtempo, Dub Haze, Glass Pulse, Lo-fi, Late Night Jazz,
+Cinematic, Requiem, Music Box
+
+Change which track plays which section in controls.cfg.
+If something's wrong, send log.txt from this folder.
