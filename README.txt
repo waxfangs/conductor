@@ -24,7 +24,19 @@ L2 / R2                  ensemble size (most notes at once, 3-12)
 X                        next programme
 Select                   new key
 Start                    concert mode on/off (moves through programmes)
+Select + Up/Down         screen brightness (0-4), also the Menu button
 Select + Start           quit
+
+KEEPING AND RECORDING
+Select + A               keep this piece (saved to the kept folder,
+                         from its start to its end)
+Select + Y               record every piece on/off (recordings folder)
+Select + X               your kept pieces: Up/Down choose, A play,
+                         B close. While a kept piece replays:
+                         B stops it, X plays the next one.
+Files are standard MIDI: one track per section, on the same channels
+as your Tonitor tracks, ready for a DAW. Copy them off the Brick over
+Wi-Fi from roms/ports/conductor/kept and .../recordings.
 
 PROGRAMMES
 Stillness, Celestial, Vast, Drone Raga, Night, Tidal, Snowfall,

@@ -78,7 +78,7 @@ typedef struct {
 #define SOFF { X_OFF, 0,0, 0,0, 0,0, 0,0, 0,0 }
 
 static const Programme PROGS[] = {
-  { "Stillness", "dust", 0, {M_MAJOR, M_LYDIAN, M_MAJPENT}, 3, 40, 50, 0, 0, 0.09f,
+  { "Stillness", "sunbeams", 0, {M_MAJOR, M_LYDIAN, M_MAJPENT}, 3, 40, 50, 0, 0, 0.09f,
     { {0,3,-1}, {0,5,3,-1}, {0,4,5,3,-1} }, 4, 8, E_NINTH, 2, 4, 6, 7,
     { SD(X_DRONE,  .9f, 0,   38,55, 45,65, 0,0, 0,0),
       SD(X_PAD,    .8f, .15f,55,74, 40,60, 0,0, 0,3),
@@ -94,7 +94,7 @@ static const Programme PROGS[] = {
       SD(X_SPARKLE,.7f, .15f,79,100,35,62, 6,16, 10,0),
       SOFF, SOFF } },
 
-  { "Vast", "fog", 2, {M_MINOR, M_DORIAN, M_MIXO}, 3, 36, 44, 0, 0, 0.1f,
+  { "Vast", "mountains", 2, {M_MINOR, M_DORIAN, M_MIXO}, 3, 36, 44, 0, 0, 0.1f,
     { {0,5,3,-1}, {0,3,-1}, {5,3,0,4,-1} }, 3, 6, E_FIFTHS, 2, 5, 7, 8,
     { SD(X_DRONE,  .9f, 0,   31,48, 50,70, 0,0, 0,0),
       SD(X_PAD,    .9f, .2f, 48,72, 40,65, 0,0, 0,4),
@@ -111,7 +111,7 @@ static const Programme PROGS[] = {
       SD(X_SPARKLE,.15f,.6f, 72,88, 30,50, 8,16, 2,0),
       SOFF, SOFF } },
 
-  { "Night", "fog", 4, {M_PHRYG, M_MINOR, M_HARMMIN, M_INSEN}, 4, 36, 44, 0, 0, 0.12f,
+  { "Night", "moon", 4, {M_PHRYG, M_MINOR, M_HARMMIN, M_INSEN}, 4, 36, 44, 0, 0, 0.12f,
     { {0,1,-1}, {0,5,1,-1}, {0,3,-1} }, 4, 8, E_TRIAD, 2, 4, 6, 6,
     { SD(X_DRONE,  .9f, 0,   30,46, 45,62, 0,0, 0,0),
       SD(X_PAD,    .5f, .35f,50,67, 35,55, 0,0, 0,2),
@@ -137,7 +137,7 @@ static const Programme PROGS[] = {
       SD(X_SPARKLE,.8f, 0,   76,98, 30,60, 12,24, 15,0),
       SOFF, SOFF } },
 
-  { "Temple Bells", "lanterns", 7, {M_PELOG, M_SLENDRO}, 2, 60, 76, 4, 0, 0.01f,
+  { "Temple Bells", "temple", 7, {M_PELOG, M_SLENDRO}, 2, 60, 76, 4, 0, 0.01f,
     { {0,-1}, {0,3,-1}, {0,2,-1} }, 4, 8, E_FIFTHS, 3, 3, 5, 8,
     { SOFF,
       SD(X_ARP,    .9f, .1f, 60,72, 50,70, 3,4, 4,2),
@@ -146,7 +146,7 @@ static const Programme PROGS[] = {
       SD(X_BASS_PULSE,.6f,.3f,36,48, 55,72, 6,8, 0,6),
       SD(X_RHYTHM, .9f, 0,   0,0,   65,88, 24,32, 0,4) } },
 
-  { "Koto Garden", "petals", 8, {M_HIRA, M_INSEN}, 2, 52, 64, 0, 0, 0.05f,
+  { "Koto Garden", "blossom", 8, {M_HIRA, M_INSEN}, 2, 52, 64, 0, 0, 0.05f,
     { {0,-1}, {0,3,-1}, {0,2,-1} }, 4, 8, E_FIFTHS, 3, 3, 5, 6,
     { SD(X_PEDAL,  .6f, .3f, 38,50, 40,58, 0,0, 0,0),
       SD(X_PAD,    .3f, .5f, 55,70, 35,52, 0,0, 0,2),
@@ -163,7 +163,7 @@ static const Programme PROGS[] = {
       SOFF,
       SD(X_RHYTHM, .6f, .4f, 0,0,   50,80, 1,2, 0,7) } },
 
-  { "Minimal", "grid", 10, {M_MAJOR, M_MIXO, M_DORIAN}, 3, 96, 112, 4, 0, 0.004f,
+  { "Minimal", "rings", 10, {M_MAJOR, M_MIXO, M_DORIAN}, 3, 96, 112, 4, 0, 0.004f,
     { {0,5,3,4,-1}, {0,3,-1}, {5,3,0,4,-1} }, 2, 4, E_NINTH, 3, 3, 5, 9,
     { SD(X_PAD,    .6f, .3f, 48,67, 40,58, 0,0, 0,3),
       SD(X_ARP,    .9f, 0,   52,72, 50,70, 2,3, 2,3),
@@ -172,7 +172,7 @@ static const Programme PROGS[] = {
       SD(X_BASS_PULSE,.6f,.45f,36,48,55,72, 3,3, 0,4),
       SOFF } },
 
-  { "Kosmische", "grid", 11, {M_MINOR, M_DORIAN, M_PHRYG}, 3, 100, 120, 4, 0, 0.003f,
+  { "Kosmische", "synthgrid", 11, {M_MINOR, M_DORIAN, M_PHRYG}, 3, 100, 120, 4, 0, 0.003f,
     { {0,-1}, {0,5,-1}, {0,3,5,-1} }, 4, 8, E_SEVENTH, 3, 3, 5, 9,
     { SD(X_DRONE,  .5f, .2f, 36,48, 40,58, 0,0, 0,0),
       SD(X_PAD,    .5f, .5f, 52,72, 35,55, 0,0, 0,3),
@@ -190,7 +190,7 @@ static const Programme PROGS[] = {
       SD(X_BASS_PULSE,.8f,.15f,33,47,60,85, 2,4, 0,1),
       SD(X_RHYTHM, .8f, .25f,0,0,   55,95, 1,2, 0,1) } },
 
-  { "Dub Haze", "smoke", 13, {M_MINOR, M_DORIAN}, 2, 66, 76, 4, 0.08f, 0.01f,
+  { "Dub Haze", "dub", 13, {M_MINOR, M_DORIAN}, 2, 66, 76, 4, 0.08f, 0.01f,
     { {0,3,-1}, {0,6,-1}, {0,5,-1} }, 2, 4, E_SEVENTH, 3, 3, 5, 8,
     { SD(X_DRONE,  .3f, .7f, 36,48, 35,52, 0,0, 0,0),
       SD(X_STAB,   .8f, .1f, 55,70, 55,80, 1,2, 0,0),
@@ -217,7 +217,7 @@ static const Programme PROGS[] = {
       SD(X_BASS_PULSE,.8f,.1f,33,47, 60,85, 3,6, 0,3),
       SD(X_RHYTHM, .85f,.15f,0,0,   50,90, 1,2, 0,0) } },
 
-  { "Late Night Jazz", "smoke", 16, {M_MAJOR, M_DORIAN}, 2, 56, 68, 4, 0.3f, 0.02f,
+  { "Late Night Jazz", "neon", 16, {M_MAJOR, M_DORIAN}, 2, 56, 68, 4, 0.3f, 0.02f,
     { {1,4,0,5,-1}, {0,5,1,4,-1}, {2,5,1,4,-1} }, 1, 2, E_SEVENTH, 3, 3, 5, 9,
     { SOFF,
       SD(X_PAD,    .7f, .1f, 52,70, 40,62, 0,0, 0,4),
@@ -235,7 +235,7 @@ static const Programme PROGS[] = {
       SD(X_BASS_LONG,.8f,.3f,28,43, 50,80, 0,0, 0,0),
       SD(X_RHYTHM, .6f, .75f,0,0,   60,100, 8,16, 0,4) } },
 
-  { "Requiem", "candles", 18, {M_MINOR, M_DORIAN, M_PHRYG}, 3, 40, 50, 0, 0, 0.07f,
+  { "Requiem", "cathedral", 18, {M_MINOR, M_DORIAN, M_PHRYG}, 3, 40, 50, 0, 0, 0.07f,
     { {0,3,0,4,-1}, {0,5,3,4,-1}, {0,6,3,-1} }, 2, 4, E_TRIAD, 3, 3, 5, 8,
     { SD(X_DRONE,  .7f, .2f, 36,50, 40,60, 0,0, 0,0),
       SD(X_PAD,    .95f,0,   52,72, 40,68, 0,0, 0,4),
@@ -244,7 +244,7 @@ static const Programme PROGS[] = {
       SD(X_BASS_LONG,.6f,.35f,31,43,45,65, 0,0, 0,0),
       SD(X_RHYTHM, .3f, .8f, 0,0,   40,60, 24,32, 0,4) } },
 
-  { "Music Box", "stars", 19, {M_MAJOR, M_LYDIAN, M_MAJPENT}, 3, 72, 88, 3, 0, 0.01f,
+  { "Music Box", "mobile", 19, {M_MAJOR, M_LYDIAN, M_MAJPENT}, 3, 72, 88, 3, 0, 0.01f,
     { {0,3,4,0,-1}, {0,5,3,4,-1}, {0,4,5,3,-1} }, 1, 2, E_TRIAD, 3, 3, 5, 8,
     { SD(X_PAD,    .4f, .5f, 55,67, 35,52, 0,0, 0,3),
       SOFF,
@@ -282,6 +282,11 @@ static Act act[NACT];
 static int next_id = 1;
 
 static EmitFn emit_fn; static void *emit_ud;
+static MarkFn mark_fn; static void *mark_ud;
+static double fire_t;
+void composer_set_marker(MarkFn fn, void *ud) { mark_fn = fn; mark_ud = ud; }
+double composer_event_time(void) { return fire_t; }
+static void mark(int kind, const char *text, double t) { if (mark_fn) mark_fn(mark_ud, kind, text, t); }
 static const Programme *P;
 static int prog_i;
 static int state = ST_PLAYING; static double state_t;
@@ -418,12 +423,14 @@ static int budget(void)
 
 static void emit_off(int a)
 {
+    if (fire_t < now_t - 1) fire_t = now_t;
     emit_fn(emit_ud, 0, act[a].sec, act[a].note, 0);
     act[a].used = 0;
 }
 
 static void fire(Ev *e)
 {
+    fire_t = e->t;
     if (!e->on) {
         for (int a = 0; a < NACT; a++)
             if (act[a].used && act[a].id == e->id) { emit_off(a); break; }
@@ -469,6 +476,7 @@ static void silence_section(int s)
 
 void composer_all_off(void)
 {
+    fire_t = now_t;
     for (int a = 0; a < NACT; a++) if (act[a].used) emit_off(a);
     for (int i = 0; i < NEV; i++) ev[i].used = 0;
 }
@@ -520,6 +528,11 @@ static void start_movement(double t, int first)
     mov_start = t;
     mov_len = 60.0 * (P->min_lo + frand() * (P->min_hi - P->min_lo));
     peak = 0.72 + frand() * 0.28;
+    {
+        char m[64];
+        snprintf(m, sizeof(m), "%s %s|%d|%d|%d|%.2f", NOTE_NAMES[key], M()->name, movement + 1, movements, P->meter, tempo);
+        mark(MK_MOVEMENT, m, t);
+    }
     for (int s = 0; s < NSECT; s++) {
         make_arp(s); arp_pos[s] = 0;
         phr[s].n = 0; phr[s].rest_until = gstep + irand(steps_per_bar, steps_per_bar * 3);
@@ -537,6 +550,7 @@ void composer_select(int p, double t)
     state = ST_PLAYING; state_t = t;
     for (int s = 0; s < NSECT; s++) { was_playing[s] = 0; cue_until[s] = 0; }
     intensity = 0.08;
+    mark(MK_PIECE, P->name, t + 0.3);
     start_movement(t + 0.3, 1);
 }
 
@@ -550,6 +564,16 @@ void composer_init(unsigned seed, EmitFn emit, void *ud)
 }
 
 int composer_count(void) { return NPROGS; }
+int composer_find(const char *name)
+{
+    for (int i = 0; i < NPROGS; i++) if (!strcmp(PROGS[i].name, name)) return i;
+    return -1;
+}
+void composer_look(int i, int *palette, const char **backdrop)
+{
+    if (i < 0 || i >= NPROGS) i = 0;
+    *palette = PROGS[i].palette; *backdrop = PROGS[i].backdrop;
+}
 const char *composer_name(int i) { return PROGS[((i % NPROGS) + NPROGS) % NPROGS].name; }
 
 void composer_next(double t)
@@ -568,6 +592,11 @@ void composer_new_key(double t)
     if (P->nmodes > 1 && chance(0.5)) mode_i = P->modes[irand(0, P->nmodes - 1)];
     chord_i = -1; chord_bars_left = 0;
     next_step_t = t + 0.2; step_in_bar = 0;
+    {
+        char m[64];
+        snprintf(m, sizeof(m), "%s %s|%d|%d|%d|%.2f", NOTE_NAMES[key], M()->name, movement + 1, movements, P->meter, tempo);
+        mark(MK_MOVEMENT, m, t + 0.2);
+    }
     for (int s = 0; s < NSECT; s++) pad_prev_n[s] = 0;
 }
 
@@ -863,6 +892,7 @@ static void advance_chord(double t)
     next_chord_deg = P->prog[prog_row][(chord_i + 1) % n];
     chord_bars_left = irand(P->bars_lo, P->bars_hi);
     chord_end_t = t + chord_bars_left * steps_per_bar * step_dur;
+    { char nm[16]; chord_name(chord_deg, nm, sizeof(nm)); mark(MK_CHORD, nm, t); }
     for (int s = 0; s < NSECT; s++) {
         if (!section_on(s, t)) continue;
         int st = P->s[s].style;
@@ -881,6 +911,7 @@ static void end_of_movement(double t)
         return;
     }
     movement = 0;
+    mark(MK_PIECE, P->name, t);
     start_movement(t, 0);
 }
 

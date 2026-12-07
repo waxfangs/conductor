@@ -7,9 +7,9 @@ ifeq ($(shell uname -m),aarch64)
 CFLAGS += -mcpu=cortex-a53
 endif
 
-SRC = main.c composer.c scene.c midi.c
+SRC = main.c composer.c scene.c midi.c recorder.c player.c
 
-conductor: $(SRC) composer.h scene.h midi.h
+conductor: $(SRC) composer.h scene.h midi.h recorder.h player.h
 > $(CC) $(CFLAGS) -o $@ $(SRC) $(LDLIBS)
 
 port: conductor

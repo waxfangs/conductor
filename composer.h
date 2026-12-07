@@ -63,4 +63,14 @@ void composer_force_arc(double arc);               /* previews: jump into a move
 
 void composer_view(ComposerView *v);
 
+/* recording hooks: called (with the musical time) when a piece starts, a
+ * movement starts, or the chord changes. text is e.g. "Celestial",
+ * "D lydian|2|3|4|52.0" (key mode | movement | of | meter | tempo), "Dm7". */
+enum { MK_PIECE, MK_MOVEMENT, MK_CHORD };
+typedef void (*MarkFn)(void *ud, int kind, const char *text, double t);
+void composer_set_marker(MarkFn fn, void *ud);
+double composer_event_time(void);   /* time of the note being emitted right now */
+int  composer_find(const char *name);   /* programme index by name, -1 if none */
+void composer_look(int i, int *palette, const char **backdrop);
+
 #endif

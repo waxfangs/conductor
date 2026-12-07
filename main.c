@@ -10,6 +10,8 @@
 #include "composer.h"
 #include "scene.h"
 #include "midi.h"
+#include "recorder.h"
+#include "player.h"
 
 enum { B_UP, B_DOWN, B_LEFT, B_RIGHT, B_A, B_B, B_X, B_Y,
        B_L1, B_R1, B_L2, B_R2, B_START, B_SELECT, B_MENU, B_COUNT };
@@ -28,10 +30,16 @@ static Uint64 perf0;
 static double clock_now(void) { return (double)(SDL_GetPerformanceCounter() - perf0) / (double)SDL_GetPerformanceFrequency(); }
 
 /* saved settings */
-static int s_programme = 0, s_concert = 1, s_voices = 8;
+static int s_programme = 0, s_concert = 1, s_voices = 8, s_bright = 2, s_record_all = 0;
 static double s_density = 0;
 
 static int selected = S_SOLOIST;
+enum { MODE_LIVE, MODE_REPLAY };
+static volatile int mode = MODE_LIVE;
+static int lib_open = 0, lib_sel = 0, lib_n = 0, replay_i = 0;
+static LibItem lib[LIB_MAX];
+static const char *lib_titles[LIB_MAX];
+static int live_programme = 0;
 static char toast[48];
 static float toast_t;
 static int select_start_combo;
@@ -82,6 +90,8 @@ static void load_state(void)
         else if (!strcmp(k, "concert")) s_concert = (int)d;
         else if (!strcmp(k, "voices")) s_voices = (int)d;
         else if (!strcmp(k, "density")) s_density = d;
+        else if (!strcmp(k, "brightness")) s_bright = (int)d;
+        else if (!strcmp(k, "record_all")) s_record_all = (int)d;
     }
     fclose(f);
 }
@@ -90,7 +100,7 @@ static void save_state(const ComposerView *v)
 {
     FILE *f = fopen("state.txt", "w");
     if (!f) return;
-    fprintf(f, "programme %d\nconcert %d\nvoices %d\ndensity %.2f\n", v->programme_index, v->concert, s_voices, v->density);
+    fprintf(f, "programme %d\nconcert %d\nvoices %d\ndensity %.2f\nbrightness %d\nrecord_all %d\n", v->programme_index, v->concert, s_voices, v->density, s_bright, s_record_all);
     fclose(f);
 }
 
@@ -99,9 +109,37 @@ static void save_state(const ComposerView *v)
 static void emit(void *ud, int on, int sec, int note, int vel)
 {
     (void)ud;
+    if (mode == MODE_LIVE) recorder_note(on, sec, note, vel, composer_event_time());
     if (!midi_is_open()) return;
     if (on) midi_note_on(channel[sec], note, vel);
     else midi_note_off(channel[sec], note);
+}
+
+static void on_mark(void *ud, int kind, const char *text, double t) { (void)ud; recorder_mark(kind, text, t); }
+
+static void stop_replay(int resume)
+{
+    player_stop();
+    mode = MODE_LIVE;
+    if (resume) composer_select(live_programme, clock_now());
+}
+
+static int start_replay(int i)
+{
+    char path[200];
+    snprintf(path, sizeof(path), "kept/%s", lib[i].file);
+    if (mode == MODE_LIVE) {
+        ComposerView v; composer_view(&v);
+        live_programme = v.programme_index;
+        composer_all_off();
+        recorder_finish(clock_now());
+    } else player_stop();
+    if (!player_load(path, channel)) { say("couldn't open that piece"); stop_replay(1); return 0; }
+    mode = MODE_REPLAY;
+    replay_i = i;
+    player_start(clock_now() + 0.3);
+    say("%s", lib[i].title);
+    return 1;
 }
 
 static int timing_thread(void *ud)
@@ -109,7 +147,9 @@ static int timing_thread(void *ud)
     (void)ud;
     while (running) {
         SDL_LockMutex(mtx);
-        composer_update(clock_now());
+        if (mode == MODE_REPLAY) {
+            if (!player_update(clock_now())) { stop_replay(1); say("end of the kept piece"); }
+        } else composer_update(clock_now());
         SDL_UnlockMutex(mtx);
         SDL_Delay(2);
     }
@@ -151,6 +191,56 @@ static void press(int b)
     held[b] = 1;
     if (held[B_SELECT] && held[B_START]) { running = 0; select_start_combo = 1; return; }
     double now = clock_now();
+    if (b == B_MENU || (held[B_SELECT] && (b == B_UP || b == B_DOWN))) {
+        if (b == B_MENU) s_bright = (s_bright + 1) % 5;
+        else s_bright += b == B_UP ? 1 : -1;
+        if (s_bright < 0) s_bright = 0;
+        if (s_bright > 4) s_bright = 4;
+        scene_set_brightness(s_bright);
+        if (held[B_SELECT]) select_start_combo = 1;   /* don't change key on release */
+        say("brightness %d", s_bright);
+        return;
+    }
+    if (held[B_SELECT] && (b == B_A || b == B_Y || b == B_X)) {
+        select_start_combo = 1;   /* don't change key when Select is released */
+        SDL_LockMutex(mtx);
+        if (b == B_A) {
+            if (mode != MODE_LIVE) say("this piece is already kept");
+            else if (recorder_is_kept()) say("already keeping this piece");
+            else {
+                recorder_keep();
+                RecPiece *p = recorder_snapshot(now);
+                SDL_UnlockMutex(mtx);
+                if (p) { recorder_write(p); recorder_free(p); }
+                say("keeping this piece");
+                return;
+            }
+        } else if (b == B_Y) {
+            s_record_all = !s_record_all;
+            recorder_set_all(s_record_all);
+            say(s_record_all ? "recording every piece" : "recording off");
+        } else {
+            lib_n = player_list("kept", lib, LIB_MAX);
+            for (int i = 0; i < lib_n; i++) lib_titles[i] = lib[i].title;
+            lib_sel = 0; lib_open = 1;
+        }
+        SDL_UnlockMutex(mtx);
+        return;
+    }
+    if (lib_open) {
+        if (b == B_UP && lib_sel > 0) lib_sel--;
+        else if (b == B_DOWN && lib_sel < lib_n - 1) lib_sel++;
+        else if (b == B_A && lib_n > 0) { SDL_LockMutex(mtx); if (start_replay(lib_sel)) lib_open = 0; SDL_UnlockMutex(mtx); }
+        else if (b == B_B || b == B_X) lib_open = 0;
+        return;
+    }
+    if (mode == MODE_REPLAY) {
+        SDL_LockMutex(mtx);
+        if (b == B_B) { stop_replay(1); say("back to live"); }
+        else if (b == B_X && lib_n > 0) start_replay((replay_i + 1) % lib_n);
+        SDL_UnlockMutex(mtx);
+        return;
+    }
     SDL_LockMutex(mtx);
     switch (b) {
     case B_LEFT: case B_UP:    selected = next_used(selected, -1); say("%s", SECTION_NAMES[selected]); break;
@@ -183,7 +273,7 @@ static void release(int b)
     held[b] = 0;
     SDL_LockMutex(mtx);
     if (b == B_Y) composer_crescendo(0);
-    if (b == B_SELECT && !select_start_combo) { composer_new_key(clock_now()); say("new key"); }
+    if (b == B_SELECT && !select_start_combo && mode == MODE_LIVE && !lib_open) { composer_new_key(clock_now()); say("new key"); }
     if (b == B_SELECT) select_start_combo = 0;
     SDL_UnlockMutex(mtx);
 }
@@ -243,7 +333,7 @@ int main(int argc, char **argv)
     signal(SIGINT, on_signal);
     setvbuf(stdout, NULL, _IOLBF, 0);
 
-    printf("Conductor v1\n");
+    printf("Conductor v3\n");
     load_config();
     load_state();
     printf("channels: %d %d %d %d %d %d\n", channel[0], channel[1], channel[2], channel[3], channel[4], channel[5]);
@@ -281,9 +371,14 @@ int main(int argc, char **argv)
     }
 
     composer_init((unsigned)SDL_GetPerformanceCounter() ^ 0x9E3779B9u, emit, NULL);
+    recorder_init(".", channel);
+    recorder_set_all(s_record_all);
+    composer_set_marker(on_mark, NULL);
+    player_set_emit(emit, NULL);
     composer_set_concert(s_concert);
     composer_set_voices(s_voices);
     composer_set_density(s_density);
+    scene_set_brightness(s_bright);
     try_connect();
     composer_select(s_programme, clock_now());
     scene_init();
@@ -351,11 +446,20 @@ int main(int argc, char **argv)
         } else {
             midi_read(inbuf, sizeof(inbuf));   /* drain anything the FM-1 sends back */
         }
-        composer_view(&view);
+        if (mode == MODE_REPLAY) player_view(&view); else composer_view(&view);
         int connected = midi_is_open();
+        int kept = mode == MODE_LIVE && recorder_is_kept();
+        RecPiece *done = recorder_take();
         SDL_UnlockMutex(mtx);
+        if (done) {   /* write finished pieces outside the lock so the music never waits */
+            const char *f = recorder_write(done);
+            recorder_free(done);
+            if (f) { const char *slash = strrchr(f, '/'); say("saved %.40s", slash ? slash + 1 : f); }
+        }
+        scene_set_badges(kept, s_record_all, mode == MODE_REPLAY);
+        scene_set_library(lib_open, lib_titles, lib_n, lib_sel);
 
-        if (view.programme_index != last_prog) {
+        if (mode == MODE_LIVE && view.programme_index != last_prog) {
             if (last_prog >= 0) say("%s", view.programme);
             printf("programme: %s (%s %s)\n", view.programme, view.key, view.mode);
             last_prog = view.programme_index;
@@ -382,12 +486,15 @@ int main(int argc, char **argv)
     running = 0;
     SDL_WaitThread(th, NULL);
     SDL_LockMutex(mtx);
-    composer_view(&view);
+    if (mode == MODE_REPLAY) player_stop();
+    composer_view(&view);   /* the live programme and settings, even after a replay */
     save_state(&view);
     composer_all_off();
+    recorder_finish(clock_now());
     midi_all_off();   /* never leave notes hanging on the FM-1 */
     midi_close();
     SDL_UnlockMutex(mtx);
+    for (RecPiece *p; (p = recorder_take()); ) { recorder_write(p); recorder_free(p); }
 
     free(fb);
     if (pad) SDL_GameControllerClose(pad);
