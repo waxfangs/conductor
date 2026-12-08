@@ -144,7 +144,7 @@ void scene_set_channels(const int ch[NSECT])
         memcpy(SCOL[s], TONITOR_COL[k], sizeof(SCOL[s]));
     }
 }
-static const float SPOS[NSECT][2] = { {119,178}, {176,143}, {256,132}, {336,143}, {393,178}, {256,198} };
+static const float SPOS[NSECT][2] = { {80,190}, {160,148}, {256,134}, {352,148}, {432,190}, {256,204} };
 
 /* ------------------------------------------------------------------ */
 /* backdrops: a static set per programme (cached with the hall) plus a  */
@@ -173,7 +173,7 @@ static void seed_particles(void)
         p->vx = (pr() - 0.5f) * 4; p->vy = -2 - pr() * 4;
         switch (bd) {
         case BD_SNOW:    p->vy = 5 + p->s * 12; p->vx = 0; break;
-        case BD_RAIN:    p->x = (i % 2 ? 418 : 18) + pr() * 76; p->y = 100 + pr() * 66; p->vy = 70 + pr() * 40; p->vx = -6; break;
+        case BD_RAIN:    p->x = (i % 2 ? 418 : 18) + pr() * 76; p->y = 98 + pr() * 46; p->vy = 70 + pr() * 40; p->vx = -6; break;
         case BD_BLOSSOM: p->vy = 5 + pr() * 6; p->vx = 5 + pr() * 6; break;
         case BD_DUNES:   p->vy = 0; p->vx = 10 + pr() * 16; p->y = 110 + pr() * 60; break;
         case BD_STARS: case BD_MOBILE: p->y = pr() * 175; break;
@@ -274,8 +274,8 @@ static void backdrop_static(double t)
         line(256, 80, 256, 100, 1.5f, far[0], far[1], far[2], 1);
         break;
     case BD_BLOSSOM:
-        branch(-4, 168, -0.15f, 36, 6, 3, 1);
-        branch(W + 4, 160, 3.3f, 34, 6, 11, 1);
+        branch(-4, 146, -0.05f, 27, 6, 3, 1);
+        branch(W + 4, 140, 3.2f, 26, 6, 11, 1);
         break;
     case BD_DUNES:
         glow(140, 122, 70, R, G * 0.85f, B * 0.6f, 0.2f);
@@ -310,13 +310,13 @@ static void backdrop_static(double t)
         break;
     case BD_RAIN:
         for (int wdw = 0; wdw < 2; wdw++) {
-            int x0 = wdw ? 416 : 16, x1 = x0 + 80, y0 = 100, y1 = 168;
+            int x0 = wdw ? 416 : 16, x1 = x0 + 80, y0 = 98, y1 = 146;
             for (int y = y0; y < y1; y++) for (int x = x0; x < x1; x++) blend(x, y, mix(bg[0], 60, 0.3f), mix(bg[1], 80, 0.3f), mix(bg[2], 110, 0.3f), 0.6f);
-            for (int i = 0; i < 9; i++) glow(x0 + 6 + hsh(i + wdw * 20) * 68, y0 + 30 + hsh(i + 40 + wdw) * 34, 4 + hsh(i + 80) * 4,
+            for (int i = 0; i < 9; i++) glow(x0 + 6 + hsh(i + wdw * 20) * 68, y0 + 20 + hsh(i + 40 + wdw) * 24, 4 + hsh(i + 80) * 4,
                                              i % 3 ? 255 : 120, i % 3 ? 170 : 190, i % 3 ? 100 : 255, 0.3f);   /* city lights through the glass */
             rect(x0 - 3, y0 - 3, 86, 3, 40, 30, 26, 1); rect(x0 - 3, y1, 86, 4, 40, 30, 26, 1);
-            rect(x0 - 3, y0 - 3, 3, 72, 40, 30, 26, 1); rect(x1, y0 - 3, 3, 72, 40, 30, 26, 1);
-            rect(x0 + 39, y0, 2, 68, 40, 30, 26, 1); rect(x0, y0 + 33, 80, 2, 40, 30, 26, 1);
+            rect(x0 - 3, y0 - 3, 3, 52, 40, 30, 26, 1); rect(x1, y0 - 3, 3, 52, 40, 30, 26, 1);
+            rect(x0 + 39, y0, 2, 48, 40, 30, 26, 1); rect(x0, y0 + 23, 80, 2, 40, 30, 26, 1);
         }
         glow(256, 150, 70, 255, 180, 100, 0.06f);    /* a warm lamp in the room */
         break;
@@ -327,8 +327,8 @@ static void backdrop_static(double t)
         break;
     case BD_CATHEDRAL:
         for (int k = 0; k < 2; k++) {   /* tall arched windows with faint stained glass */
-            float x = k ? 462 : 50, w = 22, top = 100;
-            for (int y = (int)(top - w); y < 170; y++) for (int xx = (int)(x - w); xx <= (int)(x + w); xx++) {
+            float x = k ? 468 : 44, w = 20, top = 96;
+            for (int y = (int)(top - w); y < 150; y++) for (int xx = (int)(x - w); xx <= (int)(x + w); xx++) {
                 float dx = xx - x;
                 if (y < top && dx * dx + (y - top) * (y - top) * 1.6f > w * w) continue;
                 int cell = ((xx - (int)x + 40) / 7 + (y / 9) * 3) % 4;
@@ -434,7 +434,7 @@ static void backdrop_anim(const ComposerView *v, double t, double dt)
         break;
     case BD_CATHEDRAL:
         for (int k = 0; k < 14; k++) {
-            float x = 40 + k * 33, y = 166 + (k % 2) * 4, f = 0.7f + 0.3f * sinf(ft * 9 + k * 1.7f) * sinf(ft * 5.3f + k);
+            float x = 40 + k * 33, y = 112 + (k % 2) * 4, f = 0.7f + 0.3f * sinf(ft * 9 + k * 1.7f) * sinf(ft * 5.3f + k);
             rect((int)x - 1, (int)y, 3, 8, 220, 210, 190, 0.8f);
             glow(x, y - 2, 9 * f, 255, 170, 80, 0.35f);
             disc(x, y - 2, 1.2f, 255, 230, 180, 0.9f);
@@ -459,7 +459,7 @@ static void backdrop_anim(const ComposerView *v, double t, double dt)
         p->x += p->vx * (float)dt; p->y += p->vy * (float)dt;
         if (bd == BD_SNOW || bd == BD_BLOSSOM) p->x += sinf(ft + p->ph) * 8 * (float)dt;
         if (bd == BD_DUB || bd == BD_NEON || bd == BD_INCENSE) p->x += sinf(ft * 0.7f + p->ph) * 6 * (float)dt;
-        if (bd == BD_RAIN) { if (p->y > 166) { p->y = 100; p->x = (i % 2 ? 418 : 18) + pr() * 76; } }
+        if (bd == BD_RAIN) { if (p->y > 144) { p->y = 98; p->x = (i % 2 ? 418 : 18) + pr() * 76; } }
         if (p->y < -10) { p->y = H + 5; p->x = pr() * W; }
         if (p->y > H + 10) { p->y = -5; p->x = pr() * W; }
         if (p->x < -10) p->x = W + 5;
@@ -582,7 +582,7 @@ static void stage(void)
     }
     /* risers */
     for (int k = 0; k < 2; k++) {
-        float cx = 256, cy = 212 + k * 26, rx = 165 - k * 45, ry = 80 - k * 22;
+        float cx = 256, cy = 236 + k * 30, rx = 218 - k * 62, ry = 96 - k * 34;
         for (int x = (int)(cx - rx); x <= (int)(cx + rx); x++) {
             float dx = (x - cx) / rx, y = cy - ry * sqrtf(1 - dx * dx);
             for (int t = 0; t < 4; t++) blend(x, (int)y + t, 30, 24, 20, 0.7f);
@@ -595,27 +595,30 @@ typedef struct { float x, y, vy, life; int s; } Spark;
 static Spark sp[NSP];
 static float prev_act[NSECT];
 
+/* the ensemble is drawn at this scale (1 = the original compact size) */
+#define K 1.4f
+
 /* one seated (or standing) player, rim-lit by the section's light */
 static void player(float x, float y, int standing, const float *c, float rim)
 {
     const float sk[3] = { 16, 13, 13 };
     if (standing) {
-        float body[8] = { x - 4.5f, y + 3, x + 4.5f, y + 3, x + 4, y + 16, x - 4, y + 16 };
+        float body[8] = { x - 4.5f * K, y + 3 * K, x + 4.5f * K, y + 3 * K, x + 4 * K, y + 16 * K, x - 4 * K, y + 16 * K };
         poly(body, 4, sk, 1);
     } else {
-        ellipse(x, y + 7, 5.5f, 4.5f, sk[0], sk[1], sk[2], 1);
-        rect((int)x - 5, (int)y + 10, 10, 2, 40, 32, 28, 0.9f);    /* chair */
+        ellipse(x, y + 7 * K, 5.5f * K, 4.5f * K, sk[0], sk[1], sk[2], 1);
+        rect((int)(x - 5 * K), (int)(y + 10 * K), (int)(10 * K), 3, 40, 32, 28, 0.9f);    /* chair */
     }
-    disc(x, y, 3.4f, sk[0], sk[1], sk[2], 1);
-    for (int k = -2; k <= 2; k++) add((int)x + k, (int)(y - 3 + (k * k) / 3), c[0], c[1], c[2], rim * (1 - fabsf((float)k) / 3));
+    disc(x, y, 3.4f * K, sk[0], sk[1], sk[2], 1);
+    for (int k = -3; k <= 3; k++) add((int)x + k, (int)(y - 3.4f * K + (k * k) / 3.5f), c[0], c[1], c[2], rim * (1 - fabsf((float)k) / 4));
 }
 
 /* a small music stand with a reading lamp, between player and conductor */
 static void stand(float x, float y, float lamp)
 {
-    line(x, y + 2, x, y + 8, 1, 34, 28, 25, 1);
-    line(x - 3.5f, y, x + 3.5f, y - 1, 1.6f, 40, 34, 30, 1);
-    if (lamp > 0) { add((int)x, (int)y - 1, 255, 215, 150, 0.6f * lamp); glow(x, y, 4, 255, 210, 140, 0.15f * lamp); }
+    line(x, y + 2 * K, x, y + 8 * K, 1.2f, 34, 28, 25, 1);
+    line(x - 3.5f * K, y, x + 3.5f * K, y - 1 * K, 1.8f, 40, 34, 30, 1);
+    if (lamp > 0) { add((int)x, (int)(y - 1), 255, 215, 150, 0.6f * lamp); glow(x, y, 5 * K, 255, 210, 140, 0.15f * lamp); }
 }
 
 static void section(const ComposerView *v, int s, int selected, double t)
@@ -632,100 +635,100 @@ static void section(const ComposerView *v, int s, int selected, double t)
 
     /* a pool of light on the floor under the section */
     if (live) {
-        for (int y = (int)cy - 2; y <= (int)cy + 18; y++) for (int x = (int)cx - 30; x <= (int)cx + 30; x++) {
-            float dx = (x - cx) / 30.f, dy = (y - cy - 8) / 10.f, d = dx * dx + dy * dy;
+        float rx = 30 * K, ry = 10 * K;
+        for (int y = (int)(cy - 2 * K); y <= (int)(cy + 18 * K); y++) for (int x = (int)(cx - rx); x <= (int)(cx + rx); x++) {
+            float dx = (x - cx) / rx, dy = (y - cy - 8 * K) / ry, d = dx * dx + dy * dy;
             if (d < 1) add(x, y, c[0], c[1], c[2], (0.06f + 0.22f * act) * (1 - d));
         }
-        glow(cx, cy - 6, 14 + 18 * act, c[0], c[1], c[2], 0.12f + 0.35f * act);
+        glow(cx, cy - 6 * K, (14 + 18 * act) * K, c[0], c[1], c[2], 0.12f + 0.35f * act);
     }
     if (!used) {   /* empty chairs and dark stands */
         int n = s == S_SOLOIST ? 1 : s == S_BASS || s == S_RHYTHM ? 2 : 3;
         for (int i = 0; i < n; i++) {
-            float x = cx + (i - (n - 1) / 2.f) * 13;
-            rect((int)x - 4, (int)cy + 6, 8, 2, 40, 33, 29, 0.7f);
-            line(x - 3, cy - 1, x - 3, cy + 7, 1, 40, 33, 29, 0.7f);
+            float x = cx + (i - (n - 1) / 2.f) * 13 * K;
+            rect((int)(x - 4 * K), (int)(cy + 6 * K), (int)(8 * K), 3, 40, 33, 29, 0.7f);
+            line(x - 3 * K, cy - 1 * K, x - 3 * K, cy + 7 * K, 1.2f, 40, 33, 29, 0.7f);
         }
     }
-    /* gentle movement while playing */
-    float mv = live ? (0.3f + act) : 0;
+    float mv = live ? (0.3f + act) : 0;   /* gentle movement while playing */
 
     if (used) switch (s) {
     case S_STRINGS:   /* violins under the chin, bows moving */
         for (int i = 0; i < 3; i++) {
-            float x = cx + (i - 1) * 14, y = cy - 4 + (i == 1 ? -2 : 0);
+            float x = cx + (i - 1) * 14 * K, y = cy - 4 * K + (i == 1 ? -2 * K : 0);
             player(x, y, 0, c, rim);
-            ellipse(x - 3, y + 4, 3.5f, 1.8f, wood[0], wood[1], wood[2], 1);
-            float bow = sinf(tt * 2.2f + i * 1.7f) * 4 * mv;
-            line(x - 1 + bow, y + 1, x + 7 + bow, y + 6, 1, 225, 215, 195, 0.8f);
-            stand(x, y + 15, lamp);
+            ellipse(x - 3 * K, y + 4 * K, 3.5f * K, 1.8f * K, wood[0], wood[1], wood[2], 1);
+            float bow = sinf(tt * 2.2f + i * 1.7f) * 4 * K * mv;
+            line(x - 1 * K + bow, y + 1 * K, x + 7 * K + bow, y + 6 * K, 1.2f, 225, 215, 195, 0.8f);
+            stand(x, y + 15 * K, lamp);
         }
         break;
     case S_WINDS:     /* flutes and clarinets */
         for (int i = 0; i < 3; i++) {
-            float x = cx + (i - 1) * 14, y = cy - 4 + (i == 1 ? -2 : 0);
+            float x = cx + (i - 1) * 14 * K, y = cy - 4 * K + (i == 1 ? -2 * K : 0);
             player(x, y, 0, c, rim);
-            if (i == 1) line(x - 1, y + 2, x + 9, y + 1 - mv, 1.2f, silver[0], silver[1], silver[2], 0.9f);   /* flute */
-            else line(x, y + 3, x + 1, y + 11, 1.6f, 40, 30, 26, 1);                                          /* clarinet */
-            stand(x, y + 15, lamp);
+            if (i == 1) line(x - 1 * K, y + 2 * K, x + 9 * K, y + 1 * K - mv * K, 1.5f, silver[0], silver[1], silver[2], 0.9f);   /* flute */
+            else line(x, y + 3 * K, x + 1 * K, y + 11 * K, 2, 40, 30, 26, 1);                                                    /* clarinet */
+            stand(x, y + 15 * K, lamp);
         }
         break;
     case S_SOLOIST: { /* stands alone in a narrow spotlight */
-        float y = cy - 10 - mv * 0.6f * sinf(tt * 1.1f);
-        if (live) for (int yy = 92; yy < (int)cy + 8; yy++) {
-            float w = 2 + (yy - 92) * 0.14f;
+        float y = cy - 10 * K - mv * 0.6f * K * sinf(tt * 1.1f);
+        if (live) for (int yy = 92; yy < (int)(cy + 8 * K); yy++) {
+            float w = 2 + (yy - 92) * 0.18f;
             for (int x = (int)(cx - w); x <= (int)(cx + w); x++) add(x, yy, c[0], c[1], c[2], (0.03f + 0.08f * act) * (1 - fabsf(x - cx) / (w + 1)));
         }
         player(cx, y, 1, c, rim);
-        line(cx + 2, y + 3, cx + 9, y + 9 - mv, 1.4f, brass[0], brass[1], brass[2], 0.9f);   /* horn-like instrument */
-        disc(cx + 9.5f, y + 9.5f - mv, 1.8f, brass[0], brass[1], brass[2], 0.9f);
-        stand(cx - 6, cy + 8, lamp);
+        line(cx + 2 * K, y + 3 * K, cx + 9 * K, y + 9 * K - mv * K, 1.8f, brass[0], brass[1], brass[2], 0.9f);   /* horn-like instrument */
+        disc(cx + 9.5f * K, y + 9.5f * K - mv * K, 1.8f * K, brass[0], brass[1], brass[2], 0.9f);
+        stand(cx - 6 * K, cy + 8 * K, lamp);
         break; }
     case S_BELLS: {   /* a rack of tubular bells and a player */
-        float x0 = cx - 12, y0 = cy - 14;
-        line(x0, y0, x0, y0 + 24, 1.4f, 50, 40, 32, 1);
-        line(x0 + 20, y0, x0 + 20, y0 + 24, 1.4f, 50, 40, 32, 1);
-        line(x0, y0, x0 + 20, y0, 1.4f, 50, 40, 32, 1);
+        float x0 = cx - 12 * K, y0 = cy - 14 * K;
+        line(x0, y0, x0, y0 + 24 * K, 1.8f, 50, 40, 32, 1);
+        line(x0 + 20 * K, y0, x0 + 20 * K, y0 + 24 * K, 1.8f, 50, 40, 32, 1);
+        line(x0, y0, x0 + 20 * K, y0, 1.8f, 50, 40, 32, 1);
         for (int k = 0; k < 5; k++) {
-            float bx = x0 + 3.5f + k * 3.3f, len = 18 - k * 2.2f;
+            float bx = x0 + (3.5f + k * 3.3f) * K, len = (18 - k * 2.2f) * K;
             float shim = live ? act * (0.5f + 0.5f * sinf(tt * 9 + k * 1.3f)) : 0;
-            line(bx, y0 + 1, bx, y0 + 1 + len, 1.6f, brass[0] * 0.75f, brass[1] * 0.75f, brass[2] * 0.75f, 1);
-            if (shim > 0.05f) line(bx, y0 + 2, bx, y0 + 1 + len, 1, 255, 240, 200, 0.5f * shim);
+            line(bx, y0 + 1 * K, bx, y0 + 1 * K + len, 2.1f, brass[0] * 0.75f, brass[1] * 0.75f, brass[2] * 0.75f, 1);
+            if (shim > 0.05f) line(bx, y0 + 2 * K, bx, y0 + 1 * K + len, 1.2f, 255, 240, 200, 0.5f * shim);
         }
-        player(cx + 15, cy - 4, 0, c, rim);
-        float mallet = live ? sinf(tt * 3) * 3 * act : 0;
-        line(cx + 12, cy, cx + 6, cy - 7 + mallet, 1, 200, 190, 170, 0.8f);
-        stand(cx + 15, cy + 11, lamp);
+        player(cx + 15 * K, cy - 4 * K, 0, c, rim);
+        float mallet = live ? sinf(tt * 3) * 3 * K * act : 0;
+        line(cx + 12 * K, cy, cx + 6 * K, cy - 7 * K + mallet, 1.2f, 200, 190, 170, 0.8f);
+        stand(cx + 15 * K, cy + 11 * K, lamp);
         break; }
     case S_BASS:      /* double basses, taller than their players */
         for (int i = 0; i < 2; i++) {
-            float x = cx + (i ? 9 : -9), y = cy - 6;
-            player(x - 4, y + 2, 1, c, rim);
-            ellipse(x + 2, y + 6, 3.6f, 4.2f, wood[0], wood[1], wood[2], 1);
-            ellipse(x + 2, y + 12, 4.6f, 5.2f, wood[0], wood[1], wood[2], 1);
-            line(x + 2, y + 6, x + 2, y - 9, 1.2f, 40, 26, 18, 1);
-            float bow = sinf(tt * 1.6f + i) * 3 * mv;
-            line(x - 4 + bow, y + 9, x + 7 + bow, y + 12, 1, 225, 215, 195, 0.8f);
+            float x = cx + (i ? 9 : -9) * K, y = cy - 6 * K;
+            player(x - 4 * K, y + 2 * K, 1, c, rim);
+            ellipse(x + 2 * K, y + 6 * K, 3.6f * K, 4.2f * K, wood[0], wood[1], wood[2], 1);
+            ellipse(x + 2 * K, y + 12 * K, 4.6f * K, 5.2f * K, wood[0], wood[1], wood[2], 1);
+            line(x + 2 * K, y + 6 * K, x + 2 * K, y - 9 * K, 1.5f, 40, 26, 18, 1);
+            float bow = sinf(tt * 1.6f + i) * 3 * K * mv;
+            line(x - 4 * K + bow, y + 9 * K, x + 7 * K + bow, y + 12 * K, 1.2f, 225, 215, 195, 0.8f);
         }
-        stand(cx, cy + 15, lamp);
+        stand(cx, cy + 15 * K, lamp);
         break;
     case S_RHYTHM: {  /* a pair of drums whose skins flash with each hit */
-        float y = cy + 2;
-        player(cx, cy - 8, 0, c, rim);
+        float y = cy + 2 * K;
+        player(cx, cy - 8 * K, 0, c, rim);
         for (int i = 0; i < 2; i++) {
-            float x = cx + (i ? 9 : -9);
-            ellipse(x, y + 4, 7, 4.5f, 120, 70, 40, 1);                           /* shell */
-            ellipse(x, y, 7, 2.6f, 150, 138, 120, 0.9f);                          /* skin */
-            if (live) ellipse(x, y, 6, 2, 255, 240, 210, 0.45f * act * act);
+            float x = cx + (i ? 9 : -9) * K;
+            ellipse(x, y + 4 * K, 7 * K, 4.5f * K, 120, 70, 40, 1);                     /* shell */
+            ellipse(x, y, 7 * K, 2.6f * K, 150, 138, 120, 0.9f);                        /* skin */
+            if (live) ellipse(x, y, 6 * K, 2 * K, 255, 240, 210, 0.45f * act * act);
         }
-        float stick = live ? sinf(tt * 6) * 2 * act : 0;
-        line(cx - 3, cy - 2, cx - 8, y - 1 + stick, 1, 200, 190, 170, 0.8f);
-        line(cx + 3, cy - 2, cx + 8, y - 1 - stick, 1, 200, 190, 170, 0.8f);
+        float stick = live ? sinf(tt * 6) * 2 * K * act : 0;
+        line(cx - 3 * K, cy - 2 * K, cx - 8 * K, y - 1 * K + stick, 1.2f, 200, 190, 170, 0.8f);
+        line(cx + 3 * K, cy - 2 * K, cx + 8 * K, y - 1 * K - stick, 1.2f, 200, 190, 170, 0.8f);
         break; }
     }
 
     if (live && act > prev_act[s] + 0.2f)
         for (int k = 0; k < NSP; k++) if (sp[k].life <= 0) {
-            sp[k] = (Spark){ cx + (pr() - 0.5f) * 16, cy - 12, -12 - pr() * 12, 1.f, s }; break;
+            sp[k] = (Spark){ cx + (pr() - 0.5f) * 16 * K, cy - 12 * K, -12 - pr() * 12, 1.f, s }; break;
         }
     prev_act[s] = act;
 
@@ -733,7 +736,7 @@ static void section(const ComposerView *v, int s, int selected, double t)
     snprintf(label, sizeof(label), "%s", hush ? "rest" : SECTION_NAMES[s]);
     float la = !used ? 0.3f : selected ? 1.0f : 0.75f;
     float lr = hush ? 130 : c[0], lg = hush ? 130 : c[1], lb = hush ? 130 : c[2];
-    int ly = (int)cy + (s == S_RHYTHM ? 14 : 22);
+    int ly = (int)(cy + (s == S_RHYTHM ? 13 : 21) * K);
     int tw = text_w(label, 1), bx = (int)cx - (tw + 13) / 2;
     /* the Tonitor track number, in that track's colour, like a seat number */
     float ba = !used ? 0.35f : hush ? 0.5f : 1.f;
