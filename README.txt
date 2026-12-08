@@ -23,7 +23,9 @@ L1 / R1                  sparser / fuller
 L2 / R2                  ensemble size (most notes at once, 3-12)
 X                        next programme
 Select                   new key
-Start                    concert mode on/off (moves through programmes)
+Start                    stop everything at once (fermata)
+                         press Start or A to carry on
+Select + B               concert mode on/off (moves through programmes)
 Select + Up/Down         screen brightness (0-4), also the Menu button
 Select + Start           quit
 

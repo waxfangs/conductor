@@ -1024,6 +1024,29 @@ void composer_toggle_hush(int s)
     if (hushed[s]) silence_section(s);
 }
 
+void composer_pause(int on, double t)
+{
+    if (on && state != ST_PAUSED) {
+        composer_all_off();
+        state = ST_PAUSED; state_t = t;
+        for (int s = 0; s < NSECT; s++) was_playing[s] = 0;
+        return;
+    }
+    if (!on && state == ST_PAUSED) {
+        /* pick up where the movement left off, with a fresh chord */
+        mov_start += t - state_t;
+        state = ST_PLAYING; state_t = t;
+        next_step_t = t + 0.1;
+        step_in_bar = 0;
+        chord_bars_left = 0;
+        mark(MK_PIECE, P->name, t);   /* recordings start a new piece here */
+        char m[64];
+        snprintf(m, sizeof(m), "%s %s|%d|%d|%d|%.2f", NOTE_NAMES[key], M()->name, movement + 1, movements, P->meter, tempo);
+        mark(MK_MOVEMENT, m, t);
+    }
+}
+int composer_paused(void) { return state == ST_PAUSED; }
+
 void composer_crescendo(int on) { cresc = on ? 1 : 0; }
 void composer_density(double d) { user_density = clampd(user_density + d, -0.5, 0.5); }
 void composer_set_density(double d) { user_density = clampd(d, -0.5, 0.5); }

@@ -201,6 +201,14 @@ static void press(int b)
         say("brightness %d", s_bright);
         return;
     }
+    if (held[B_SELECT] && b == B_B) {   /* concert mode on/off */
+        select_start_combo = 1;
+        SDL_LockMutex(mtx);
+        s_concert = !s_concert; composer_set_concert(s_concert);
+        SDL_UnlockMutex(mtx);
+        say(s_concert ? "concert mode" : "stay on this programme");
+        return;
+    }
     if (held[B_SELECT] && (b == B_A || b == B_Y || b == B_X)) {
         select_start_combo = 1;   /* don't change key when Select is released */
         SDL_LockMutex(mtx);
@@ -237,6 +245,12 @@ static void press(int b)
     if (mode == MODE_REPLAY) {
         SDL_LockMutex(mtx);
         if (b == B_B) { stop_replay(1); say("back to live"); }
+        else if (b == B_START) {
+            stop_replay(0);
+            midi_all_off();
+            composer_pause(1, now);
+            toast[0] = 0;
+        }
         else if (b == B_X && lib_n > 0) start_replay((replay_i + 1) % lib_n);
         SDL_UnlockMutex(mtx);
         return;
@@ -245,7 +259,9 @@ static void press(int b)
     switch (b) {
     case B_LEFT: case B_UP:    selected = next_used(selected, -1); say("%s", SECTION_NAMES[selected]); break;
     case B_RIGHT: case B_DOWN: selected = next_used(selected, 1);  say("%s", SECTION_NAMES[selected]); break;
-    case B_A: composer_cue(selected, now); say("cue: %s", SECTION_NAMES[selected]); break;
+    case B_A:
+        if (composer_paused()) { composer_pause(0, now); say("resume"); break; }
+        composer_cue(selected, now); say("cue: %s", SECTION_NAMES[selected]); break;
     case B_B: {
         composer_toggle_hush(selected);
         ComposerView v; composer_view(&v);
@@ -261,7 +277,15 @@ static void press(int b)
     case B_R1: composer_density(0.1); say("fuller"); break;
     case B_L2: if (s_voices > 3) s_voices--; composer_set_voices(s_voices); say("ensemble size %d", s_voices); break;
     case B_R2: if (s_voices < 12) s_voices++; composer_set_voices(s_voices); say("ensemble size %d", s_voices); break;
-    case B_START: s_concert = !s_concert; composer_set_concert(s_concert); say(s_concert ? "concert mode" : "stay on this programme"); break;
+    case B_START:   /* fermata: stop every note now, press again to carry on */
+        if (composer_paused()) { composer_pause(0, now); say("resume"); }
+        else {
+            composer_pause(1, now);
+            midi_all_off();
+            recorder_finish(now);   /* a recording or kept piece ends here */
+            toast[0] = 0;
+        }
+        break;
     case B_SELECT: break;   /* acts on release, so Select + Start can quit */
     }
     SDL_UnlockMutex(mtx);

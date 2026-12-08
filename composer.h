@@ -12,7 +12,7 @@ extern const char *SECTION_NAMES[NSECT];
 /* type: 1 = note on, 0 = note off. section 0-5, note 0-127, vel 1-127 */
 typedef void (*EmitFn)(void *ud, int on, int section, int note, int vel);
 
-enum { ST_PLAYING, ST_CHANGING, ST_BOW };   /* concert state */
+enum { ST_PLAYING, ST_CHANGING, ST_BOW, ST_PAUSED };   /* concert state */
 
 #define SCORE_N 64
 typedef struct { double t; int note, section; } ScoreNote;
@@ -51,6 +51,8 @@ void composer_next(double now);                    /* crossfade to next programm
 void composer_new_key(double now);
 void composer_update(double now);                  /* call often (every few ms) */
 void composer_all_off(void);                       /* silence everything now */
+void composer_pause(int on, double now);           /* fermata: stop everything / carry on */
+int  composer_paused(void);
 
 void composer_cue(int section, double now);        /* play a phrase now / bring in */
 void composer_toggle_hush(int section);

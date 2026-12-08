@@ -877,6 +877,7 @@ static void conductor(const ComposerView *v, double t, double dt, int selected)
         tx += (px - tx) * k; ty += (py - ty) * k;
     }
     if (v->state == ST_BOW) { tx = 292; ty = 304 + bow * 18; }
+    if (v->state == ST_PAUSED) { tx = 304; ty = 232; }
     float follow = (float)(dt * 14); if (follow > 1) follow = 1;
     hand_x += (tx - hand_x) * follow; hand_y += (ty - hand_y) * follow;
 
@@ -899,7 +900,7 @@ static void conductor(const ComposerView *v, double t, double dt, int selected)
     glow(bx, byy, 7, lt[0], lt[1], lt[2], 0.4f);
 
     /* left hand: rises with the music, palm calming it when quiet */
-    float lift = (float)v->intensity * 34 + 4 * sinf((float)t * 0.8f);
+    float lift = v->state == ST_PAUSED ? 40 : (float)v->intensity * 34 + 4 * sinf((float)t * 0.8f);
     float lx = 211 - 4 * sinf((float)t * 0.5f), ly = 312 - lift + bow * 28;
     float lsx = cx - 16 + lean, lsy = by + 3;
     float lex = (lsx + lx) / 2 - 10, ley = (lsy + ly) / 2 + 9;
@@ -1063,6 +1064,10 @@ void scene_draw(uint32_t *fb, const ComposerView *v, double t, double dt, int se
         float a = (float)fmin(1, (v->now - v->state_t) / 1.5);
         text_c("BRAVO", 256, 214, 3, lt[0], lt[1], lt[2], a * 0.9f);
         text_c("the next piece begins soon", 256, 242, 1, lt[0], lt[1], lt[2], a * 0.5f);
+    } else if (v->state == ST_PAUSED) {
+        rect(150, 98, 212, 36, 0, 0, 0, 0.6f);
+        text_c("FERMATA", 256, 103, 2, lt[0], lt[1], lt[2], 0.95f);
+        text_c("all notes stopped - start to resume", 256, 122, 1, lt[0], lt[1], lt[2], 0.7f);
     } else if (v->state == ST_CHANGING) {
         text_c("changing programme", 256, 220, 1, lt[0], lt[1], lt[2], 0.7f);
     }
