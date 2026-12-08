@@ -298,6 +298,7 @@ static void mark(int kind, const char *text, double t) { if (mark_fn) mark_fn(ma
 static const Programme *P;
 static int prog_i;
 static int state = ST_PLAYING; static double state_t;
+static int change_to = -1, change_same = 0;   /* programme that follows a change */
 static int concert = 1;
 static double user_density = 0, cresc = 0, cresc_s = 0;
 static int user_voices = 8;
@@ -345,6 +346,12 @@ static const char *piece_title(void);
 /* helpers                                                              */
 /* ------------------------------------------------------------------ */
 static const Mode *M(void) { return &MODES[mode_i]; }
+/* a perfect fifth above the root, or the octave in a scale without one (whole tone) */
+static int fifth_or_octave(void)
+{
+    for (int i = 0; i < M()->n; i++) if (M()->iv[i] == 7) return 7;
+    return 12;
+}
 
 /* absolute scale degree -> MIDI note. degree 0 = key root in octave -1 */
 static int deg_note(int d)
@@ -638,9 +645,18 @@ void composer_next(double t)
 {
     if (state != ST_PLAYING) { composer_select(prog_i + 1, t); return; }
     state = ST_CHANGING; state_t = t;
+    change_to = prog_i + 1; change_same = 0;
     for (int i = 0; i < NEV; i++) if (ev[i].used && ev[i].on) ev[i].used = 0;
     /* let held notes ring briefly, then the next programme starts */
     for (int a = 0; a < NACT; a++) if (act[a].used) push(t + 1.5 + frand(), 0, act[a].sec, act[a].note, 0, act[a].id);
+}
+
+/* begin this programme again: held notes ring out, then a fresh piece starts */
+void composer_restart(double t)
+{
+    if (state != ST_PLAYING) return;   /* a new piece is on its way anyway */
+    composer_next(t);
+    change_to = prog_i; change_same = 1;
 }
 
 void composer_new_key(double t)
@@ -712,7 +728,7 @@ static void write_held(int s, double t)
     case X_PEDAL: {
         int root = fit_register(key, c->lo, c->lo + 11);
         play(t, s, root, vel_for(s, 0), hold_len(t));
-        play(t + 0.25, s, root + 7, vel_for(s, -0.1), hold_len(t) - 0.25);
+        play(t + 0.25, s, root + fifth_or_octave(), vel_for(s, -0.1), hold_len(t) - 0.25);
         break; }
     case X_BASS_LONG:
         play(t, s, fit_register(deg_note(chord_deg), c->lo, c->lo + 11), vel_for(s, 0), hold_len(t));
@@ -875,7 +891,7 @@ static void write_arp(int s, double t, int force)
     if (c->pat == 4) {   /* tanpura cycle uses the key, not the chord: fifth, high root x2, low root */
         int base = fit_register(key, c->lo, c->lo + 11);
         int k = arp_seq[s][arp_pos[s] % 4];
-        int note = k == 0 ? base : k == 1 ? base + 7 : base + 12;
+        int note = k == 0 ? base : k == 1 ? base + fifth_or_octave() : base + 12;
         arp_pos[s]++;
         play(t, s, note, vel_for(s, k == 0 ? 0.05 : -0.05), (c->llo + irand(0, c->lhi - c->llo)) * step_dur);
         return;
@@ -991,6 +1007,11 @@ static void advance_chord(double t)
     if (n > 1 && chance(0.12 + 0.25 * w)) chord_deg = P->prog[prog_row][irand(0, n - 1)];
     next_chord_deg = P->prog[prog_row][(chord_i + 1) % n];
     ext_now = P->ext;
+    if (!xp) {   /* after experimental mode: back to the programme's own scales */
+        int own = 0;
+        for (int i = 0; i < P->nmodes; i++) if (P->modes[i] == mode_i) own = 1;
+        if (!own) mode_i = P->modes[irand(0, P->nmodes - 1)];
+    }
     if (xp) {
         /* an unexpected chord now and then, always from inside the scale */
         if (chance(0.2 * w)) chord_deg = irand(1, M()->n - 1);
@@ -1101,7 +1122,8 @@ void composer_update(double t)
             next_step_t += step_dur;
         }
     } else if (state == ST_CHANGING && t - state_t > 3.0) {
-        composer_select(prog_i + 1, t);
+        composer_select(change_to >= 0 ? change_to : prog_i + 1, t);
+        change_to = -1; change_same = 0;
     } else if (state == ST_BOW && t - state_t > 10.0) {
         int n = irand(1, NPROGS - 1);
         composer_select(prog_i + n, t);
@@ -1173,7 +1195,12 @@ int composer_paused(void) { return state == ST_PAUSED; }
 void composer_set_experimental(int on)
 {
     xp = on ? 1 : 0;
-    if (!xp) { if (key_home >= 0) key = key_home; key_home = -1; away = 0; for (int s = 0; s < NSECT; s++) xp_grid3[s] = 0; }
+    if (xp && !piece_seed) piece_seed = 1000 + rnd() % 9000;   /* label the take even if it began normally */
+    if (!xp) {
+        if (key_home >= 0) key = key_home;
+        key_home = -1; away = 0;
+        for (int s = 0; s < NSECT; s++) { xp_grid3[s] = 0; last_motif[s].n = 0; make_arp(s); }
+    }
 }
 int  composer_experimental(void) { return xp; }
 void composer_set_weird(int level) { weird = level < 0 ? 0 : level > 10 ? 10 : level; }
@@ -1199,7 +1226,9 @@ void composer_view(ComposerView *v)
     snprintf(v->key, sizeof(v->key), "%s", NOTE_NAMES[key]);
     if (chord_i >= 0) {
         chord_name(chord_deg, v->chord, sizeof(v->chord));
+        int e = ext_now; ext_now = P->ext;   /* the next chord's colour isn't chosen yet */
         chord_name(next_chord_deg, v->next_chord, sizeof(v->next_chord));
+        ext_now = e;
     }
     v->beats_per_bar = P->meter;
     double beat_len = step_dur * 4;
@@ -1224,6 +1253,7 @@ void composer_view(ComposerView *v)
     v->concert = concert;
     v->density = user_density;
     v->experimental = xp; v->weird = weird; v->seed = xp ? piece_seed : 0;
+    v->change_same = state == ST_CHANGING && change_same;
     v->now = now_t;
     memcpy(v->score, score, sizeof(score)); v->score_head = score_head;
 }

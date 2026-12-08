@@ -567,7 +567,7 @@ static void score(const ComposerView *v)
         line(sx, y, sx, sy, 1.2f, c[0], c[1], c[2], 0.8f * fade);
         ellipse(x, y, 5.2f, 3.9f, c[0], c[1], c[2], 0.95f * fade);
         if (xp_on && i % 3 == 1) ellipse(x, y, 3.3f, 2.1f, bg[0] * 0.5f, bg[1] * 0.5f, bg[2] * 0.5f, 0.9f * fade);   /* hollow head */
-        if (xp_on && i % 4 == 1) ellipse(x + 11, y - 9, 5.2f, 3.9f, c[0], c[1], c[2], 0.25f * fade);              /* a faint echo */
+        if (xp_on && i % 4 == 1 && x + 17 < NOW_X) ellipse(x + 11, y - 9, 5.2f, 3.9f, c[0], c[1], c[2], 0.25f * fade);              /* a faint echo */
         if (fresh > 0) ellipse(x, y, 2.6f, 1.8f, 255, 255, 255, 0.6f * fresh);
     }
 }
@@ -764,8 +764,9 @@ static void section(const ComposerView *v, int s, int selected, double t)
     snprintf(label, sizeof(label), "%s", hush ? "rest" : SECTION_NAMES[s]);
     float la = !used ? 0.3f : selected ? 1.0f : 0.75f;
     float lr = hush ? 130 : c[0], lg = hush ? 130 : c[1], lb = hush ? 130 : c[2];
-    int ly = (int)(cy + (s == S_RHYTHM ? 12 : 20) * K);
-    int tw = text_w(label, 2), bx = (int)cx - (tw + 21) / 2;
+    /* labels and seat numbers stay put even when the players drift */
+    int ly = (int)(SPOS[s][1] + (s == S_RHYTHM ? 12 : 20) * K);
+    int tw = text_w(label, 2), bx = (int)SPOS[s][0] - (tw + 21) / 2;
     /* the Tonitor track number, in that track's colour, like a seat number */
     float ba = !used ? 0.35f : hush ? 0.5f : 1.f;
     disc(bx + 7.5f, ly + 6.5f, 8.5f, c[0], c[1], c[2], ba);
@@ -1092,7 +1093,11 @@ void scene_draw(uint32_t *fb, const ComposerView *v, double t, double dt, int se
     {
         int bx = 8 + text_w(buf, 2) + 10;
         float blink = 0.6f + 0.4f * sinf((float)t * 3);
-        if (xp_on) {   /* experimental badge and weirdness dots */
+        if (xp_on && (badge_keep || badge_rec)) {   /* short form, to leave room for KEEP and REC */
+            char wb[8]; snprintf(wb, sizeof(wb), "~%d", v->weird);
+            text(wb, bx, 4, 2, XP_TEAL[0], XP_TEAL[1], XP_TEAL[2], 0.95f);
+            bx += text_w(wb, 2) + 10;
+        } else if (xp_on) {   /* experimental badge and weirdness dots */
             text("~EXP", bx, 4, 2, XP_TEAL[0], XP_TEAL[1], XP_TEAL[2], 0.95f);
             bx += text_w("~EXP", 2) + 6;
             int lit = (v->weird + 1) / 2;
@@ -1103,8 +1108,17 @@ void scene_draw(uint32_t *fb, const ComposerView *v, double t, double dt, int se
             }
             bx += 5 * 8 + 8;
         }
-        if (badge_keep) { disc(bx + 4, 11, 4, 255, 90, 80, blink); text("KEEP", bx + 12, 4, 2, 255, 140, 120, 0.95f); bx += 12 + text_w("KEEP", 2) + 10; }
-        if (badge_rec)  { disc(bx + 4, 11, 4, 255, 60, 60, 0.95f); text("REC", bx + 12, 4, 2, 255, 120, 110, 0.95f); }
+        /* if the words would run into the programme name, keep just the red dots */
+        int need = (badge_keep ? 12 + text_w("KEEP", 2) + 10 : 0) + (badge_rec ? 12 + text_w("REC", 2) : 0);
+        int words = bx + need < W - 16 - text_w(v->programme, 2) - 8;
+        if (badge_keep) {
+            disc(bx + 4, 11, 4, 255, 90, 80, blink);
+            if (words) { text("KEEP", bx + 12, 4, 2, 255, 140, 120, 0.95f); bx += 12 + text_w("KEEP", 2) + 10; } else bx += 14;
+        }
+        if (badge_rec) {
+            disc(bx + 4, 11, 4, 255, 60, 60, 0.95f);
+            if (words) text("REC", bx + 12, 4, 2, 255, 120, 110, 0.95f);
+        }
     }
     text_r(v->programme, W - 16, 4, 2, L0, L1, L2, 0.95f);
     disc(W - 7, 11, 3, connected ? 110 : 255, connected ? 230 : 160, connected ? 140 : 60, 0.95f);
@@ -1143,7 +1157,7 @@ void scene_draw(uint32_t *fb, const ComposerView *v, double t, double dt, int se
         text_c("FERMATA", 256, 101, 2, L0, L1, L2, 0.95f);
         text_c("START TO RESUME", 256, 119, 2, L0, L1, L2, 0.7f);
     } else if (v->state == ST_CHANGING) {
-        text_c("CHANGING PROGRAMME", 256, 101, 2, L0, L1, L2, 0.75f);
+        text_c(v->change_same ? "INTO EXPERIMENTAL" : "CHANGING PROGRAMME", 256, 101, 2, L0, L1, L2, 0.75f);
     }
     if (!connected) {
         float a = 0.6f + 0.3f * sinf((float)t * 2.5f);

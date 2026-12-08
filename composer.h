@@ -43,6 +43,7 @@ typedef struct {
     int  palette;              /* colour theme of the programme */
     int  experimental, weird;  /* experimental mode and its weirdness 0-10 */
     unsigned seed;             /* seed of the current experimental piece */
+    int  change_same;          /* changing into a fresh piece of the same programme */
 } ComposerView;
 
 void composer_init(unsigned seed, EmitFn emit, void *ud);
@@ -72,6 +73,7 @@ void composer_set_experimental(int on);
 int  composer_experimental(void);
 void composer_set_weird(int level);                /* 0-10 */
 unsigned composer_seed(void);
+void composer_restart(double now);                 /* this programme again, after a gentle ring-out */
 
 void composer_view(ComposerView *v);
 

@@ -214,17 +214,12 @@ static void press(int b)
         SDL_LockMutex(mtx);
         s_xp = !s_xp;
         composer_set_experimental(s_xp);
-        if (s_xp && mode == MODE_LIVE && !composer_paused()) {
-            /* begin a fresh experimental piece of this programme, with its own seed */
-            ComposerView v; composer_view(&v);
-            composer_select(v.programme_index, now);
-        }
-        unsigned seed = composer_seed();
+        /* a fresh experimental piece of this programme, after the notes ring out;
+           its seed is shown when it begins */
+        if (s_xp && mode == MODE_LIVE && !composer_paused()) composer_restart(now);
         ComposerView sv; composer_view(&sv); save_state(&sv);
         SDL_UnlockMutex(mtx);
-        if (!s_xp) say("experimental off");
-        else if (seed) say("experimental  seed %u", seed);
-        else say("experimental on");
+        say(s_xp ? "experimental on" : "experimental off");
         return;
     }
     if (held[B_SELECT] && (b == B_LEFT || b == B_RIGHT)) {   /* weirdness */
@@ -235,6 +230,7 @@ static void press(int b)
         if (s_weird > 10) s_weird = 10;
         SDL_LockMutex(mtx);
         composer_set_weird(s_weird);
+        ComposerView sv; composer_view(&sv); save_state(&sv);   /* kept even if the Brick is switched off */
         SDL_UnlockMutex(mtx);
         say("weirdness %d", s_weird);
         return;
@@ -454,6 +450,7 @@ int main(int argc, char **argv)
 
     uint32_t *fb = malloc(SCN_W * SCN_H * 4);
     double last = clock_now(), rescan = 2.0, last_prog = -1;
+    unsigned last_seed = 0;
     unsigned char inbuf[64];
     ComposerView view;
 
@@ -539,7 +536,10 @@ int main(int argc, char **argv)
             last_prog = view.programme_index;
             for (int i = 0; i < NSECT && !view.used[selected]; i++) selected = (selected + 1) % NSECT;
             save_state(&view);
+        } else if (mode == MODE_LIVE && view.seed && view.seed != last_seed) {
+            say("experimental  seed %u", view.seed);   /* a fresh experimental piece of the same programme */
         }
+        if (mode == MODE_LIVE) last_seed = view.seed;
 
         float ta = toast_t > 0.6f ? 1.f : (toast_t > 0 ? toast_t / 0.6f : 0);
         scene_draw(fb, &view, now, dt, selected, connected, toast, ta);
