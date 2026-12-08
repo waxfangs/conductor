@@ -130,8 +130,20 @@ static const float PAL[20][6] = {
 };
 static float bg[3] = { 18, 14, 10 }, lt[3] = { 255, 220, 170 };
 
-static const float SCOL[NSECT][3] = {
-    {250,200,120}, {120,215,195}, {255,238,205}, {240,150,195}, {160,140,235}, {240,135,105} };
+/* section colours follow Tonitor's track colours: 1 yellow, 2 cyan, 3 pink, 4 green, 5 orange, 6 lilac */
+static const float TONITOR_COL[6][3] = {
+    {250,215,70}, {80,215,235}, {245,120,190}, {110,220,110}, {250,150,60}, {185,150,245} };
+static float SCOL[NSECT][3] = {
+    {250,215,70}, {80,215,235}, {245,120,190}, {110,220,110}, {250,150,60}, {185,150,245} };
+static int SCH[NSECT] = { 1, 2, 3, 4, 5, 6 };   /* Tonitor track (MIDI channel) of each section */
+void scene_set_channels(const int ch[NSECT])
+{
+    for (int s = 0; s < NSECT; s++) {
+        SCH[s] = ch[s];
+        int k = ch[s] >= 1 && ch[s] <= 6 ? ch[s] - 1 : s;
+        memcpy(SCOL[s], TONITOR_COL[k], sizeof(SCOL[s]));
+    }
+}
 static const float SPOS[NSECT][2] = { {119,178}, {176,143}, {256,132}, {336,143}, {393,178}, {256,198} };
 
 /* ------------------------------------------------------------------ */
@@ -722,10 +734,16 @@ static void section(const ComposerView *v, int s, int selected, double t)
     float la = !used ? 0.3f : selected ? 1.0f : 0.75f;
     float lr = hush ? 130 : c[0], lg = hush ? 130 : c[1], lb = hush ? 130 : c[2];
     int ly = (int)cy + (s == S_RHYTHM ? 14 : 22);
-    text_c(label, (int)cx, ly, 1, lr, lg, lb, la);
+    int tw = text_w(label, 1), bx = (int)cx - (tw + 13) / 2;
+    /* the Tonitor track number, in that track's colour, like a seat number */
+    float ba = !used ? 0.35f : hush ? 0.5f : 1.f;
+    disc(bx + 4.5f, ly + 3, 5.2f, c[0], c[1], c[2], ba);
+    char num[4]; snprintf(num, sizeof(num), "%d", SCH[s] < 1 || SCH[s] > 16 ? s + 1 : SCH[s]);
+    text_c(num, bx + 5, ly, 1, 12, 10, 10, ba);
+    text(label, bx + 13, ly, 1, lr, lg, lb, la);
     if (selected && used) {
         float a = 0.6f + 0.3f * sinf((float)t * 4);
-        line(cx - 16, ly + 10, cx + 16, ly + 10, 1, c[0], c[1], c[2], a);
+        line(bx - 2, ly + 11, bx + tw + 15, ly + 11, 1, c[0], c[1], c[2], a);
     }
 }
 

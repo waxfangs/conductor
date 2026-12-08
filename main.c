@@ -379,6 +379,7 @@ int main(int argc, char **argv)
     composer_set_voices(s_voices);
     composer_set_density(s_density);
     scene_set_brightness(s_bright);
+    scene_set_channels(channel);
     try_connect();
     composer_select(s_programme, clock_now());
     scene_init();

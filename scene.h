@@ -14,6 +14,7 @@ int  scene_get_brightness(void);
 void scene_draw(uint32_t *fb, const ComposerView *v, double t, double dt, int selected,
                 int connected, const char *toast, float toast_alpha);
 
+void scene_set_channels(const int ch[NSECT]);   /* colour sections by their Tonitor track */
 void scene_set_badges(int keep, int rec, int replay);
 /* the kept-pieces list, drawn on top of the hall while open */
 void scene_set_library(int open, const char **titles, int n, int sel);
