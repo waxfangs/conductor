@@ -312,6 +312,7 @@ static double chord_end_t;
 static int movement, movements;
 static double mov_start, mov_len, peak;
 static double intensity = 0.1;
+static double resume_t = -100;   /* after a fermata the ensemble eases back in */
 
 /* section memory */
 static int pad_prev[NSECT][6], pad_prev_n[NSECT];
@@ -871,7 +872,8 @@ static double target_intensity(double t)
     double a = clampd((t - mov_start) / mov_len, 0, 1);
     double s = pow(sin(3.14159265 * a), 0.7);
     double x = 0.1 + (peak - 0.1) * s;
-    return clampd(x + user_density + 0.35 * cresc_s, 0.04, 1);
+    double ramp = clampd((t - resume_t) / 8.0, 0.12, 1);
+    return clampd((x + user_density + 0.35 * cresc_s) * ramp, 0.04, 1);
 }
 
 static int section_on(int s, double t)
@@ -1036,6 +1038,8 @@ void composer_pause(int on, double t)
         /* pick up where the movement left off, with a fresh chord */
         mov_start += t - state_t;
         state = ST_PLAYING; state_t = t;
+        resume_t = t;
+        intensity = 0.06;
         next_step_t = t + 0.1;
         step_in_bar = 0;
         chord_bars_left = 0;

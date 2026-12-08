@@ -27,6 +27,7 @@ void midi_note_on(int ch, int note, int vel);   /* ch 1-16 */
 void midi_note_off(int ch, int note);
 void midi_cc(int ch, int cc, int val);
 void midi_all_off(void);                        /* channels 1-16 */
+void midi_panic(const int *channels, int n);    /* note-off for all 128 notes on each channel, then all-off */
 
 /* non-blocking read of incoming bytes; returns count (0 if none) */
 int  midi_read(unsigned char *buf, int max);

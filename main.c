@@ -43,6 +43,8 @@ static int live_programme = 0;
 static char toast[48];
 static float toast_t;
 static int select_start_combo;
+static double select_down_t = -1;
+static int help_on;
 
 static void on_signal(int s) { (void)s; running = 0; }
 
@@ -190,6 +192,8 @@ static void press(int b)
     if (b < 0 || b >= B_COUNT || held[b]) return;
     held[b] = 1;
     if (held[B_SELECT] && held[B_START]) { running = 0; select_start_combo = 1; return; }
+    if (b == B_SELECT) select_down_t = clock_now();
+    if (b != B_SELECT && held[B_SELECT]) select_down_t = -1;   /* a combo, not the help */
     double now = clock_now();
     if (b == B_MENU || (held[B_SELECT] && (b == B_UP || b == B_DOWN))) {
         if (b == B_MENU) s_bright = (s_bright + 1) % 5;
@@ -247,7 +251,7 @@ static void press(int b)
         if (b == B_B) { stop_replay(1); say("back to live"); }
         else if (b == B_START) {
             stop_replay(0);
-            midi_all_off();
+            midi_panic(channel, NSECT);
             composer_pause(1, now);
             toast[0] = 0;
         }
@@ -281,7 +285,7 @@ static void press(int b)
         if (composer_paused()) { composer_pause(0, now); say("resume"); }
         else {
             composer_pause(1, now);
-            midi_all_off();
+            midi_panic(channel, NSECT);
             recorder_finish(now);   /* a recording or kept piece ends here */
             toast[0] = 0;
         }
@@ -298,7 +302,7 @@ static void release(int b)
     SDL_LockMutex(mtx);
     if (b == B_Y) composer_crescendo(0);
     if (b == B_SELECT && !select_start_combo && mode == MODE_LIVE && !lib_open) { composer_new_key(clock_now()); say("new key"); }
-    if (b == B_SELECT) select_start_combo = 0;
+    if (b == B_SELECT) { select_start_combo = 0; select_down_t = -1; help_on = 0; }
     SDL_UnlockMutex(mtx);
 }
 
@@ -357,7 +361,7 @@ int main(int argc, char **argv)
     signal(SIGINT, on_signal);
     setvbuf(stdout, NULL, _IOLBF, 0);
 
-    printf("Conductor v3\n");
+    printf("Conductor v4\n");
     load_config();
     load_state();
     printf("channels: %d %d %d %d %d %d\n", channel[0], channel[1], channel[2], channel[3], channel[4], channel[5]);
@@ -483,6 +487,11 @@ int main(int argc, char **argv)
         }
         scene_set_badges(kept, s_record_all, mode == MODE_REPLAY);
         scene_set_library(lib_open, lib_titles, lib_n, lib_sel);
+        if (held[B_SELECT] && select_down_t >= 0 && now - select_down_t > 0.8 && !help_on) {
+            help_on = 1;
+            select_start_combo = 1;   /* releasing Select won't change the key */
+        }
+        scene_set_help(help_on);
 
         if (mode == MODE_LIVE && view.programme_index != last_prog) {
             if (last_prog >= 0) say("%s", view.programme);
@@ -516,7 +525,7 @@ int main(int argc, char **argv)
     save_state(&view);
     composer_all_off();
     recorder_finish(clock_now());
-    midi_all_off();   /* never leave notes hanging on the FM-1 */
+    midi_panic(channel, NSECT);   /* never leave notes hanging on the FM-1 */
     midi_close();
     SDL_UnlockMutex(mtx);
     for (RecPiece *p; (p = recorder_take()); ) { recorder_write(p); recorder_free(p); }

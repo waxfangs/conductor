@@ -226,6 +226,20 @@ void midi_all_off(void)
     if (!quiet) printf("sent all notes off, ch 1-16\n");
 }
 
+void midi_panic(const int *channels, int n)
+{
+    /* a note-off for every note on each channel, then the standard panic messages */
+    unsigned char buf[3 * 128];
+    for (int k = 0; k < n; k++) {
+        int ch = (channels[k] - 1) & 15;
+        for (int note = 0; note < 128; note++) { buf[note * 3] = (unsigned char)(0x80 | ch); buf[note * 3 + 1] = (unsigned char)note; buf[note * 3 + 2] = 0; }
+        if (!midi_send(buf, sizeof(buf))) return;
+    }
+    midi_all_off();
+    snprintf(last_sent, sizeof(last_sent), "panic");
+    printf("sent panic: every note off on %d channels\n", n);
+}
+
 int midi_read(unsigned char *buf, int max)
 {
     if (fd < 0 || !can_read) return 0;

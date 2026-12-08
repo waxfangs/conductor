@@ -144,7 +144,7 @@ void scene_set_channels(const int ch[NSECT])
         memcpy(SCOL[s], TONITOR_COL[k], sizeof(SCOL[s]));
     }
 }
-static const float SPOS[NSECT][2] = { {80,190}, {160,148}, {256,134}, {352,148}, {432,190}, {256,204} };
+static const float SPOS[NSECT][2] = { {72,214}, {150,152}, {256,140}, {362,152}, {442,214}, {256,224} };
 
 /* ------------------------------------------------------------------ */
 /* backdrops: a static set per programme (cached with the hall) plus a  */
@@ -582,7 +582,7 @@ static void stage(void)
     }
     /* risers */
     for (int k = 0; k < 2; k++) {
-        float cx = 256, cy = 236 + k * 30, rx = 218 - k * 62, ry = 96 - k * 34;
+        float cx = 256, cy = 252 + k * 34, rx = 232 - k * 70, ry = 100 - k * 40;
         for (int x = (int)(cx - rx); x <= (int)(cx + rx); x++) {
             float dx = (x - cx) / rx, y = cy - ry * sqrtf(1 - dx * dx);
             for (int t = 0; t < 4; t++) blend(x, (int)y + t, 30, 24, 20, 0.7f);
@@ -596,7 +596,7 @@ static Spark sp[NSP];
 static float prev_act[NSECT];
 
 /* the ensemble is drawn at this scale (1 = the original compact size) */
-#define K 1.4f
+#define K 1.75f
 
 /* one seated (or standing) player, rim-lit by the section's light */
 static void player(float x, float y, int standing, const float *c, float rim)
@@ -736,17 +736,17 @@ static void section(const ComposerView *v, int s, int selected, double t)
     snprintf(label, sizeof(label), "%s", hush ? "rest" : SECTION_NAMES[s]);
     float la = !used ? 0.3f : selected ? 1.0f : 0.75f;
     float lr = hush ? 130 : c[0], lg = hush ? 130 : c[1], lb = hush ? 130 : c[2];
-    int ly = (int)(cy + (s == S_RHYTHM ? 13 : 21) * K);
-    int tw = text_w(label, 1), bx = (int)cx - (tw + 13) / 2;
+    int ly = (int)(cy + (s == S_RHYTHM ? 12 : 20) * K);
+    int tw = text_w(label, 2), bx = (int)cx - (tw + 21) / 2;
     /* the Tonitor track number, in that track's colour, like a seat number */
     float ba = !used ? 0.35f : hush ? 0.5f : 1.f;
-    disc(bx + 4.5f, ly + 3, 5.2f, c[0], c[1], c[2], ba);
-    char num[4]; snprintf(num, sizeof(num), "%d", SCH[s] < 1 || SCH[s] > 16 ? s + 1 : SCH[s]);
-    text_c(num, bx + 5, ly, 1, 12, 10, 10, ba);
-    text(label, bx + 13, ly, 1, lr, lg, lb, la);
+    disc(bx + 7.5f, ly + 6.5f, 8.5f, c[0], c[1], c[2], ba);
+    char num[4]; snprintf(num, sizeof(num), "%d", SCH[s] < 1 || SCH[s] > 9 ? (s + 1) % 10 : SCH[s]);
+    text_c(num, bx + 8, ly, 2, 12, 10, 10, ba);
+    text(label, bx + 21, ly, 2, lr, lg, lb, la);
     if (selected && used) {
         float a = 0.6f + 0.3f * sinf((float)t * 4);
-        line(bx - 2, ly + 11, bx + tw + 15, ly + 11, 1, c[0], c[1], c[2], a);
+        line(bx - 2, ly + 17, bx + tw + 23, ly + 17, 1.5f, c[0], c[1], c[2], a);
     }
 }
 
@@ -916,35 +916,60 @@ static void conductor(const ComposerView *v, double t, double dt, int selected)
 static int badge_keep, badge_rec, badge_replay;
 void scene_set_badges(int keep, int rec, int replay) { badge_keep = keep; badge_rec = rec; badge_replay = replay; }
 
+static int help_open;
+void scene_set_help(int on) { help_open = on; }
+
+static void draw_help(void)
+{
+    static const char *rows[][2] = {
+        { "LEFT/RIGHT", "CHOOSE SECTION" }, { "A", "CUE SECTION" }, { "B", "HUSH SECTION" },
+        { "Y HOLD", "CRESCENDO" }, { "X", "NEXT PROGRAMME" }, { "L1/R1", "SPARSER/FULLER" },
+        { "L2/R2", "ENSEMBLE SIZE" }, { "START", "STOP ALL" }, { "SELECT", "NEW KEY" },
+        { "SEL+A", "KEEP PIECE" }, { "SEL+Y", "RECORD ALL" }, { "SEL+X", "KEPT PIECES" },
+        { "SEL+B", "CONCERT MODE" }, { "SEL+UP/DN", "BRIGHTNESS" }, { "SEL+START", "QUIT" } };
+    int n = (int)(sizeof(rows) / sizeof(rows[0]));
+    rect(0, 0, W, H, 0, 0, 0, 0.45f);
+    int x0 = 60, y0 = 34, w = 392, h = 32 + n * 20 + 6;
+    rect(x0, y0, w, h, 8, 7, 9, 0.96f);
+    for (int x = x0; x < x0 + w; x++) { blend(x, y0, lt[0], lt[1], lt[2], 0.5f); blend(x, y0 + h - 1, lt[0], lt[1], lt[2], 0.5f); }
+    text("CONTROLS", x0 + 12, y0 + 9, 2, lt[0], lt[1], lt[2], 0.95f);
+    for (int i = 0; i < n; i++) {
+        int y = y0 + 34 + i * 20;
+        text(rows[i][0], x0 + 12, y, 2, lt[0], lt[1], lt[2], 1.0f);
+        text(rows[i][1], x0 + 146, y, 2, lt[0], lt[1], lt[2], 0.7f);
+    }
+}
+
 static const char **lib_titles; static int lib_n, lib_sel, lib_open;
 void scene_set_library(int open, const char **titles, int n, int sel) { lib_open = open; lib_titles = titles; lib_n = n; lib_sel = sel; }
 
 static void draw_library(const char **titles, int n, int sel, double t)
 {
     rect(0, 0, W, H, 0, 0, 0, 0.45f);
-    int x0 = 86, y0 = 104, w = 340, h = 206;
+    int x0 = 28, y0 = 58, w = 456, h = 272;
     rect(x0, y0, w, h, 8, 7, 9, 0.97f);
     for (int x = x0; x < x0 + w; x++) { blend(x, y0, lt[0], lt[1], lt[2], 0.5f); blend(x, y0 + h - 1, lt[0], lt[1], lt[2], 0.5f); }
     text("KEPT PIECES", x0 + 12, y0 + 10, 2, lt[0], lt[1], lt[2], 0.95f);
     if (n == 0) {
-        text("nothing kept yet", x0 + 12, y0 + 46, 1, lt[0], lt[1], lt[2], 0.85f);
-        text("while a piece plays, press", x0 + 12, y0 + 66, 1, lt[0], lt[1], lt[2], 0.7f);
-        text("select + A to keep it", x0 + 12, y0 + 78, 1, lt[0], lt[1], lt[2], 0.7f);
+        text("NOTHING KEPT YET", x0 + 12, y0 + 48, 2, lt[0], lt[1], lt[2], 0.85f);
+        text("WHILE A PIECE PLAYS,", x0 + 12, y0 + 78, 2, lt[0], lt[1], lt[2], 0.7f);
+        text("PRESS SELECT + A", x0 + 12, y0 + 96, 2, lt[0], lt[1], lt[2], 0.7f);
     }
-    int rows = 11, top = sel - rows / 2;
+    int rows = 10, top = sel - rows / 2;
     if (top > n - rows) top = n - rows;
     if (top < 0) top = 0;
     for (int i = top; i < n && i < top + rows; i++) {
-        int y = y0 + 34 + (i - top) * 13;
+        int y = y0 + 38 + (i - top) * 19;
         if (i == sel) {
             float a = 0.25f + 0.1f * sinf((float)t * 4);
-            rect(x0 + 6, y - 3, w - 12, 12, lt[0], lt[1], lt[2], a);
+            rect(x0 + 6, y - 3, w - 12, 19, lt[0], lt[1], lt[2], a);
         }
-        char line_[60];
-        snprintf(line_, sizeof(line_), "%.52s", titles[i]);
-        text(line_, x0 + 12, y, 1, lt[0], lt[1], lt[2], i == sel ? 1.f : 0.7f);
+        char line_[48];
+        if ((int)strlen(titles[i]) > 36) snprintf(line_, sizeof(line_), "%.35s.", titles[i]);
+        else snprintf(line_, sizeof(line_), "%s", titles[i]);
+        text(line_, x0 + 12, y, 2, lt[0], lt[1], lt[2], i == sel ? 1.f : 0.7f);
     }
-    text("A play    B close    up/down choose", x0 + 12, y0 + h - 16, 1, lt[0], lt[1], lt[2], 0.6f);
+    text("A PLAY  B CLOSE", x0 + 12, y0 + h - 22, 2, lt[0], lt[1], lt[2], 0.6f);
 }
 
 /* ------------------------------------------------------------------ */
@@ -1023,67 +1048,71 @@ void scene_draw(uint32_t *fb, const ComposerView *v, double t, double dt, int se
     }
     conductor(v, t, dt, selected);
 
-    /* titles */
-    text("CONDUCTOR", 12, 10, 1, lt[0], lt[1], lt[2], 0.8f);
-    text_r(v->programme, W - 12, 8, 2, lt[0], lt[1], lt[2], 0.9f);
+    /* top: programme number and badges on the left, programme name on the right */
     char buf[64];
-    if (badge_replay) snprintf(buf, sizeof(buf), "REPLAY  B stop  X next");
-    else snprintf(buf, sizeof(buf), "%d/%d%s", v->programme_index + 1, v->nprogrammes, v->concert ? "  CONCERT" : "");
-    text(buf, 12, 20, 1, lt[0], lt[1], lt[2], 0.6f);
+    float L0 = lt[0], L1 = lt[1], L2 = lt[2];
+    if (badge_replay) snprintf(buf, sizeof(buf), "REPLAY");
+    else snprintf(buf, sizeof(buf), "%d/%d%s", v->programme_index + 1, v->nprogrammes, v->concert ? " CONCERT" : "");
+    text(buf, 8, 4, 2, L0, L1, L2, 0.8f);
     {
-        int bx = 74;
+        int bx = 8 + text_w(buf, 2) + 10;
         float blink = 0.6f + 0.4f * sinf((float)t * 3);
-        if (badge_keep) { disc(bx + 3, 13, 2.6f, 255, 90, 80, blink); text("KEEP", bx + 9, 10, 1, 255, 140, 120, 0.9f); bx += 40; }
-        if (badge_rec)  { disc(bx + 3, 13, 2.6f, 255, 60, 60, 0.9f); text("REC", bx + 9, 10, 1, 255, 120, 110, 0.9f); }
+        if (badge_keep) { disc(bx + 4, 11, 4, 255, 90, 80, blink); text("KEEP", bx + 12, 4, 2, 255, 140, 120, 0.95f); bx += 12 + text_w("KEEP", 2) + 10; }
+        if (badge_rec)  { disc(bx + 4, 11, 4, 255, 60, 60, 0.95f); text("REC", bx + 12, 4, 2, 255, 120, 110, 0.95f); }
     }
+    text_r(v->programme, W - 16, 4, 2, L0, L1, L2, 0.95f);
+    disc(W - 7, 11, 3, connected ? 110 : 255, connected ? 230 : 160, connected ? 140 : 60, 0.95f);
 
-    /* key and chords, bottom left */
+    /* bottom left: key, chords, voices */
     snprintf(buf, sizeof(buf), "%s %s", v->key, v->mode);
-    text(buf, 12, 350, 1, lt[0], lt[1], lt[2], 0.85f);
+    text(buf, 8, 334, 2, L0, L1, L2, 0.85f);
     if (v->chord[0]) {
         snprintf(buf, sizeof(buf), "%s > %s", v->chord, v->next_chord);
-        text(buf, 12, 362, 1, lt[0], lt[1], lt[2], 1.0f);
+        if (text_w(buf, 2) > 200) snprintf(buf, sizeof(buf), "%s", v->chord);   /* keep clear of the podium */
+        text(buf, 8, 351, 2, L0, L1, L2, 1.0f);
     }
-    /* movement, bottom right */
-    snprintf(buf, sizeof(buf), "MVT %s OF %s", ROMAN[(v->movement - 1) % 6], ROMAN[(v->movements - 1) % 6]);
-    text_r(buf, W - 12, 350, 1, lt[0], lt[1], lt[2], 0.85f);
+    snprintf(buf, sizeof(buf), "VOICES %d/%d", v->voices, v->voice_budget);
+    text(buf, 8, 368, 2, L0, L1, L2, 0.55f);
+
+    /* bottom right: movement, where it is in its arc */
+    if (badge_replay) snprintf(buf, sizeof(buf), "B STOP X NEXT");
+    else snprintf(buf, sizeof(buf), "MVT %s OF %s", ROMAN[(v->movement - 1) % 6], ROMAN[(v->movements - 1) % 6]);
+    text_r(buf, W - 8, 334, 2, L0, L1, L2, 0.85f);
     const char *arc = v->arc < 0.3 ? "rising" : v->arc < 0.72 ? "full" : "fading";
     if (v->density > 0.05) arc = "fuller"; else if (v->density < -0.05) arc = "sparser";
-    text_r(arc, W - 12, 362, 1, lt[0], lt[1], lt[2], 1.0f);
-    /* arc line */
-    for (int x = 0; x < 80; x++) {
-        float a = x / 80.f, y = 376 - 5 * powf(sinf(3.14159f * a), 0.7f);
-        blend(W - 92 + x, (int)y, lt[0], lt[1], lt[2], 0.25f);
+    text_r(arc, W - 8, 351, 2, L0, L1, L2, 1.0f);
+    for (int x = 0; x < 96; x++) {
+        float aa = x / 96.f, y = 378 - 6 * powf(sinf(3.14159f * aa), 0.7f);
+        blend(W - 104 + x, (int)y, L0, L1, L2, 0.3f);
     }
-    disc(W - 92 + (float)v->arc * 80, 376 - 5 * powf(sinf(3.14159f * (float)v->arc), 0.7f), 2, lt[0], lt[1], lt[2], 0.9f);
-    snprintf(buf, sizeof(buf), "VOICES %d/%d", v->voices, v->voice_budget);
-    text(buf, 12, 374, 1, lt[0], lt[1], lt[2], 0.5f);
+    disc(W - 104 + (float)v->arc * 96, 378 - 6 * powf(sinf(3.14159f * (float)v->arc), 0.7f), 2.5f, L0, L1, L2, 0.95f);
 
     /* status overlays */
     if (v->state == ST_BOW) {
         float a = (float)fmin(1, (v->now - v->state_t) / 1.5);
-        text_c("BRAVO", 256, 214, 3, lt[0], lt[1], lt[2], a * 0.9f);
-        text_c("the next piece begins soon", 256, 242, 1, lt[0], lt[1], lt[2], a * 0.5f);
+        text_c("BRAVO", 256, 100, 3, L0, L1, L2, a * 0.9f);
+        text_c("NEXT PIECE SOON", 256, 126, 2, L0, L1, L2, a * 0.6f);
     } else if (v->state == ST_PAUSED) {
-        rect(150, 98, 212, 36, 0, 0, 0, 0.6f);
-        text_c("FERMATA", 256, 103, 2, lt[0], lt[1], lt[2], 0.95f);
-        text_c("all notes stopped - start to resume", 256, 122, 1, lt[0], lt[1], lt[2], 0.7f);
+        rect(146, 97, 220, 40, 0, 0, 0, 0.65f);
+        text_c("FERMATA", 256, 101, 2, L0, L1, L2, 0.95f);
+        text_c("START TO RESUME", 256, 119, 2, L0, L1, L2, 0.7f);
     } else if (v->state == ST_CHANGING) {
-        text_c("changing programme", 256, 220, 1, lt[0], lt[1], lt[2], 0.7f);
+        text_c("CHANGING PROGRAMME", 256, 101, 2, L0, L1, L2, 0.75f);
     }
     if (!connected) {
         float a = 0.6f + 0.3f * sinf((float)t * 2.5f);
-        rect(126, 206, 260, 34, 0, 0, 0, 0.6f);
-        text_c("WAITING FOR THE ENSEMBLE", 256, 212, 1, 255, 190, 90, a);
-        text_c("plug the FM-1 into the brick", 256, 226, 1, 220, 200, 170, 0.6f);
+        rect(78, 97, 356, 40, 0, 0, 0, 0.7f);
+        text_c("WAITING FOR THE ENSEMBLE", 256, 101, 2, 255, 190, 90, a);
+        text_c("PLUG THE FM-1 INTO THE BRICK", 256, 119, 2, 220, 200, 170, 0.7f);
     }
-    disc(W - 8, 26, 2.2f, connected ? 110 : 255, connected ? 230 : 160, connected ? 140 : 60, 0.9f);
 
-    if (toast && toast[0] && toast_a > 0) {
-        int w = text_w(toast, 1) + 16;
-        rect(256 - w / 2, 102, w, 14, 0, 0, 0, 0.55f * toast_a);
-        text_c(toast, 256, 106, 1, lt[0], lt[1], lt[2], toast_a);
+    if (toast && toast[0] && toast_a > 0 && connected && v->state != ST_PAUSED) {
+        char tb[42]; snprintf(tb, sizeof(tb), "%s", toast);
+        int w = text_w(tb, 2) + 16;
+        rect(256 - w / 2, 97, w, 20, 0, 0, 0, 0.6f * toast_a);
+        text_c(tb, 256, 100, 2, L0, L1, L2, toast_a);
     }
     if (lib_open) draw_library(lib_titles, lib_n, lib_sel, t);
+    if (help_open) draw_help();
     apply_brightness(fb);
 }
