@@ -93,14 +93,14 @@ static const unsigned char *glyph(char c)
     static const unsigned char SLH[5] = {0x20,0x10,0x08,0x04,0x02}, PLS[5] = {0x08,0x08,0x3E,0x08,0x08};
     static const unsigned char GT[5] = {0x00,0x41,0x22,0x14,0x08}, EX[5] = {0x00,0x00,0x5F,0x00,0x00};
     static const unsigned char LP[5] = {0x00,0x1C,0x22,0x41,0x00}, RP[5] = {0x00,0x41,0x22,0x1C,0x00};
-    static const unsigned char APO[5] = {0x00,0x05,0x03,0x00,0x00};
+    static const unsigned char APO[5] = {0x00,0x05,0x03,0x00,0x00}, TIL[5] = {0x10,0x08,0x10,0x20,0x10};
     c = (char)toupper((unsigned char)c);
     if (c >= 'A' && c <= 'Z') return AZ[c - 'A'];
     if (c >= '0' && c <= '9') return D[c - '0'];
     switch (c) {
     case '#': return HASH; case '-': return DASH; case '.': return DOT; case ':': return COL;
     case '/': return SLH;  case '+': return PLS;  case '>': return GT;  case '!': return EX;
-    case '(': return LP;   case ')': return RP;   case '\'': return APO;
+    case '(': return LP;   case ')': return RP;   case '\'': return APO; case '~': return TIL;
     }
     return SP;
 }
@@ -129,6 +129,10 @@ static const float PAL[20][6] = {
     {8,10,20, 255,200,120},  {10,12,14, 255,215,150}, {16,10,6, 255,200,130},  {16,12,18, 255,210,230},
 };
 static float bg[3] = { 18, 14, 10 }, lt[3] = { 255, 220, 170 };
+
+/* experimental mode: a light touch on the same hall. xw = 0 (off) .. 1 (fully weird) */
+static int xp_on; static float xw;
+static const float XP_TEAL[3] = { 95, 224, 210 };
 
 /* section colours follow Tonitor's track colours: 1 yellow, 2 cyan, 3 pink, 4 green, 5 orange, 6 lilac */
 static const float TONITOR_COL[6][3] = {
@@ -499,6 +503,13 @@ static void backdrop_anim(const ComposerView *v, double t, double dt)
 #define NOW_X    404
 #define RHY_Y    (STAFF_Y + 4 * STAFF_SP + 17)   /* percussion line */
 
+/* experimental: the staff lines breathe gently */
+static float wave(float x, int k, double now)
+{
+    if (!xp_on) return 0;
+    return (1.0f + 1.5f * xw) * sinf(x * 0.035f + k * 0.9f + (float)now * 0.8f);
+}
+
 static void score(const ComposerView *v)
 {
     /* a soft panel behind the staff so the notes stand out */
@@ -509,7 +520,7 @@ static void score(const ComposerView *v)
         }
     for (int k = 0; k < 5; k++) for (int x = STAFF_X0; x < STAFF_X1; x++) {
         float edge = x < STAFF_X0 + 34 ? (x - STAFF_X0) / 34.f : x > STAFF_X1 - 34 ? (STAFF_X1 - x) / 34.f : 1;
-        blend(x, STAFF_Y + k * STAFF_SP, lt[0] * 0.7f, lt[1] * 0.7f, lt[2] * 0.7f, 0.55f * edge);
+        blend(x, (int)(STAFF_Y + k * STAFF_SP + wave((float)x, k, v->now) + 0.5f), lt[0] * 0.7f, lt[1] * 0.7f, lt[2] * 0.7f, 0.55f * edge);
     }
     if (v->used[S_RHYTHM])
         for (int x = STAFF_X0 + 40; x < STAFF_X1 - 40; x++) {
@@ -518,8 +529,10 @@ static void score(const ComposerView *v)
         }
     /* the "now" line, pulsing with the beat */
     float pulse = 1 - (float)v->beat_phase;
+    float flick = xp_on ? 0.6f + 0.4f * sinf((float)v->now * 17.f) * sinf((float)v->now * 5.3f) : 1;
     for (int y = STAFF_Y - 10; y < STAFF_Y + 4 * STAFF_SP + 10; y++) {
-        add(NOW_X, y, lt[0], lt[1], lt[2], 0.3f + 0.2f * pulse);
+        if (xp_on && (y / 3) % 2) continue;   /* experimental: a broken, flickering line */
+        add(NOW_X, y, lt[0], lt[1], lt[2], (0.3f + 0.2f * pulse) * flick);
         add(NOW_X - 1, y, lt[0], lt[1], lt[2], 0.08f);
         add(NOW_X + 1, y, lt[0], lt[1], lt[2], 0.08f);
     }
@@ -534,7 +547,7 @@ static void score(const ComposerView *v)
         int step = (n->note / 12) * 7 + LET[n->note % 12];
         while (step < 36) step += 7;
         while (step > 46) step -= 7;
-        float y = mid - (step - 41) * half;
+        float y = mid - (step - 41) * half + wave(x, 2, v->now);
         float fade = x < STAFF_X0 + 50 ? (x - STAFF_X0) / 50.f : 1;
         float fresh = age < 0.6f ? 1 - age / 0.6f : 0;
         const float *c = SCOL[n->section];
@@ -553,6 +566,8 @@ static void score(const ComposerView *v)
         float sx = y > mid ? x + 4.2f : x - 4.2f, sy = y > mid ? y - 20 : y + 20;
         line(sx, y, sx, sy, 1.2f, c[0], c[1], c[2], 0.8f * fade);
         ellipse(x, y, 5.2f, 3.9f, c[0], c[1], c[2], 0.95f * fade);
+        if (xp_on && i % 3 == 1) ellipse(x, y, 3.3f, 2.1f, bg[0] * 0.5f, bg[1] * 0.5f, bg[2] * 0.5f, 0.9f * fade);   /* hollow head */
+        if (xp_on && i % 4 == 1) ellipse(x + 11, y - 9, 5.2f, 3.9f, c[0], c[1], c[2], 0.25f * fade);              /* a faint echo */
         if (fresh > 0) ellipse(x, y, 2.6f, 1.8f, 255, 255, 255, 0.6f * fresh);
     }
 }
@@ -563,7 +578,8 @@ static void spotlight(float strength)
         float w = 10 + y * 0.24f, a = (0.025f + 0.08f * y / H) * strength;
         for (int x = (int)(256 - w - 10); x <= (int)(256 + w + 10); x++) {
             float e = (w + 10 - fabsf(x - 256.f)) / 10.f;
-            add(x, y, lt[0], lt[1] * 0.92f, lt[2] * 0.8f, a * (e > 1 ? 1 : e));
+            if (xp_on) add(x, y, mix(lt[0], XP_TEAL[0], 0.65f), mix(lt[1], XP_TEAL[1], 0.65f), mix(lt[2], XP_TEAL[2], 0.65f), a * (e > 1 ? 1 : e));
+            else add(x, y, lt[0], lt[1] * 0.92f, lt[2] * 0.8f, a * (e > 1 ? 1 : e));
         }
     }
 }
@@ -624,6 +640,10 @@ static void stand(float x, float y, float lamp)
 static void section(const ComposerView *v, int s, int selected, double t)
 {
     float cx = SPOS[s][0], cy = SPOS[s][1];
+    if (xp_on) {   /* experimental: each section drifts a little off its seats */
+        cx += (1.5f + 3.f * xw) * sinf((float)t * 0.55f + s * 1.9f);
+        cy += (1.f + 2.f * xw) * sinf((float)t * 0.43f + s * 2.7f);
+    }
     const float *c = SCOL[s];
     int used = v->used[s], hush = v->hushed[s];
     float act = (float)v->activity[s];
@@ -726,6 +746,14 @@ static void section(const ComposerView *v, int s, int selected, double t)
         break; }
     }
 
+    if (xp_on && used && s % 2 == 0) {   /* a faint echo of the section, slightly out of place */
+        float ex = cx + 7 * K, ey = cy - 13 * K, r = 4.2f * K;
+        float ea = (0.12f + 0.25f * act) * (hush ? 0.4f : 1);
+        for (int a = 0; a < 40; a++) {
+            float ang = a / 40.f * 6.2832f;
+            add((int)(ex + cosf(ang) * r), (int)(ey + sinf(ang) * r), c[0], c[1], c[2], ea);
+        }
+    }
     if (live && act > prev_act[s] + 0.2f)
         for (int k = 0; k < NSP; k++) if (sp[k].life <= 0) {
             sp[k] = (Spark){ cx + (pr() - 0.5f) * 16 * K, cy - 12 * K, -12 - pr() * 12, 1.f, s }; break;
@@ -895,9 +923,11 @@ static void conductor(const ComposerView *v, double t, double dt, int selected)
     trail[trail_i][0] = bx; trail[trail_i][1] = byy; trail_i = (trail_i + 1) % NTRAIL;
     for (int i = 0; i < NTRAIL; i++) {
         int k = (trail_i + i) % NTRAIL;
-        glow(trail[k][0], trail[k][1], 3 + i * 0.3f, lt[0], lt[1], lt[2], 0.02f + 0.03f * i / NTRAIL);
+        if (xp_on) glow(trail[k][0], trail[k][1], 4 + i * 0.4f, XP_TEAL[0], XP_TEAL[1], XP_TEAL[2], 0.04f + 0.05f * i / NTRAIL);
+        else glow(trail[k][0], trail[k][1], 3 + i * 0.3f, lt[0], lt[1], lt[2], 0.02f + 0.03f * i / NTRAIL);
     }
-    glow(bx, byy, 7, lt[0], lt[1], lt[2], 0.4f);
+    if (xp_on) glow(bx, byy, 8, XP_TEAL[0], XP_TEAL[1], XP_TEAL[2], 0.45f);
+    else glow(bx, byy, 7, lt[0], lt[1], lt[2], 0.4f);
 
     /* left hand: rises with the music, palm calming it when quiet */
     float lift = v->state == ST_PAUSED ? 40 : (float)v->intensity * 34 + 4 * sinf((float)t * 0.8f);
@@ -926,15 +956,16 @@ static void draw_help(void)
         { "Y HOLD", "CRESCENDO" }, { "X", "NEXT PROGRAMME" }, { "L1/R1", "SPARSER/FULLER" },
         { "L2/R2", "ENSEMBLE SIZE" }, { "START", "STOP ALL" }, { "SELECT", "NEW KEY" },
         { "SEL+A", "KEEP PIECE" }, { "SEL+Y", "RECORD ALL" }, { "SEL+X", "KEPT PIECES" },
-        { "SEL+B", "CONCERT MODE" }, { "SEL+UP/DN", "BRIGHTNESS" }, { "SEL+START", "QUIT" } };
+        { "SEL+B", "CONCERT MODE" }, { "SEL+R1", "EXPERIMENTAL" }, { "SEL+LEFT/RT", "WEIRDNESS" },
+        { "SEL+UP/DN", "BRIGHTNESS" }, { "SEL+START", "QUIT" } };
     int n = (int)(sizeof(rows) / sizeof(rows[0]));
     rect(0, 0, W, H, 0, 0, 0, 0.45f);
-    int x0 = 60, y0 = 34, w = 392, h = 32 + n * 20 + 6;
+    int x0 = 60, y0 = 12, w = 392, h = 32 + n * 19 + 6;
     rect(x0, y0, w, h, 8, 7, 9, 0.96f);
     for (int x = x0; x < x0 + w; x++) { blend(x, y0, lt[0], lt[1], lt[2], 0.5f); blend(x, y0 + h - 1, lt[0], lt[1], lt[2], 0.5f); }
     text("CONTROLS", x0 + 12, y0 + 9, 2, lt[0], lt[1], lt[2], 0.95f);
     for (int i = 0; i < n; i++) {
-        int y = y0 + 34 + i * 20;
+        int y = y0 + 34 + i * 19;
         text(rows[i][0], x0 + 12, y, 2, lt[0], lt[1], lt[2], 1.0f);
         text(rows[i][1], x0 + 146, y, 2, lt[0], lt[1], lt[2], 0.7f);
     }
@@ -1003,12 +1034,15 @@ static void apply_brightness(uint32_t *fb)
 
 void scene_init(void) { if (bright_level < 0) scene_set_brightness(2); memset(sp, 0, sizeof(sp)); for (int i = 0; i < NTRAIL; i++) { trail[i][0] = 326; trail[i][1] = 240; } }
 
+static int hall_dirty;
 static const char *ROMAN[] = { "I", "II", "III", "IV", "V", "VI" };
 
 void scene_draw(uint32_t *fb, const ComposerView *v, double t, double dt, int selected,
                 int connected, const char *toast, float toast_a)
 {
     FB = fb;
+    if (v->experimental != xp_on) hall_dirty = 1;
+    xp_on = v->experimental; xw = v->weird / 10.f;
     const float *p = PAL[v->palette % 20];
     float k = (float)(dt * 0.6); if (k > 1) k = 1;
     for (int i = 0; i < 3; i++) { bg[i] += (p[i] - bg[i]) * k; lt[i] += (p[3 + i] - lt[i]) * k; }
@@ -1023,6 +1057,7 @@ void scene_draw(uint32_t *fb, const ComposerView *v, double t, double dt, int se
         seed_particles();
         hall_frames = 0;
     }
+    if (hall_dirty) { hall_frames = 0; hall_dirty = 0; }
     if (hall_frames-- <= 0) {
         hall_frames = 6;
         FB = hall;
@@ -1057,6 +1092,17 @@ void scene_draw(uint32_t *fb, const ComposerView *v, double t, double dt, int se
     {
         int bx = 8 + text_w(buf, 2) + 10;
         float blink = 0.6f + 0.4f * sinf((float)t * 3);
+        if (xp_on) {   /* experimental badge and weirdness dots */
+            text("~EXP", bx, 4, 2, XP_TEAL[0], XP_TEAL[1], XP_TEAL[2], 0.95f);
+            bx += text_w("~EXP", 2) + 6;
+            int lit = (v->weird + 1) / 2;
+            for (int k = 0; k < 5; k++) {
+                float dx = bx + 3 + k * 8;
+                if (k < lit) disc(dx, 11, 2.6f, XP_TEAL[0], XP_TEAL[1], XP_TEAL[2], 0.95f);
+                else for (int a = 0; a < 16; a++) add((int)(dx + cosf(a * 0.3927f) * 2.6f), (int)(11 + sinf(a * 0.3927f) * 2.6f), XP_TEAL[0], XP_TEAL[1], XP_TEAL[2], 0.6f);
+            }
+            bx += 5 * 8 + 8;
+        }
         if (badge_keep) { disc(bx + 4, 11, 4, 255, 90, 80, blink); text("KEEP", bx + 12, 4, 2, 255, 140, 120, 0.95f); bx += 12 + text_w("KEEP", 2) + 10; }
         if (badge_rec)  { disc(bx + 4, 11, 4, 255, 60, 60, 0.95f); text("REC", bx + 12, 4, 2, 255, 120, 110, 0.95f); }
     }

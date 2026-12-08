@@ -31,6 +31,7 @@ static double clock_now(void) { return (double)(SDL_GetPerformanceCounter() - pe
 
 /* saved settings */
 static int s_programme = 0, s_concert = 1, s_voices = 8, s_bright = 2, s_record_all = 0;
+static int s_xp = 0, s_weird = 5;
 static double s_density = 0;
 
 static int selected = S_SOLOIST;
@@ -94,6 +95,8 @@ static void load_state(void)
         else if (!strcmp(k, "density")) s_density = d;
         else if (!strcmp(k, "brightness")) s_bright = (int)d;
         else if (!strcmp(k, "record_all")) s_record_all = (int)d;
+        else if (!strcmp(k, "experimental")) s_xp = (int)d ? 1 : 0;
+        else if (!strcmp(k, "weirdness")) s_weird = (int)d < 0 ? 0 : (int)d > 10 ? 10 : (int)d;
     }
     fclose(f);
 }
@@ -102,7 +105,8 @@ static void save_state(const ComposerView *v)
 {
     FILE *f = fopen("state.txt", "w");
     if (!f) return;
-    fprintf(f, "programme %d\nconcert %d\nvoices %d\ndensity %.2f\nbrightness %d\nrecord_all %d\n", v->programme_index, v->concert, s_voices, v->density, s_bright, s_record_all);
+    fprintf(f, "programme %d\nconcert %d\nvoices %d\ndensity %.2f\nbrightness %d\nrecord_all %d\nexperimental %d\nweirdness %d\n",
+            v->programme_index, v->concert, s_voices, v->density, s_bright, s_record_all, s_xp, s_weird);
     fclose(f);
 }
 
@@ -203,6 +207,36 @@ static void press(int b)
         scene_set_brightness(s_bright);
         if (held[B_SELECT]) select_start_combo = 1;   /* don't change key on release */
         say("brightness %d", s_bright);
+        return;
+    }
+    if (held[B_SELECT] && b == B_R1) {   /* experimental mode on/off */
+        select_start_combo = 1;
+        SDL_LockMutex(mtx);
+        s_xp = !s_xp;
+        composer_set_experimental(s_xp);
+        if (s_xp && mode == MODE_LIVE && !composer_paused()) {
+            /* begin a fresh experimental piece of this programme, with its own seed */
+            ComposerView v; composer_view(&v);
+            composer_select(v.programme_index, now);
+        }
+        unsigned seed = composer_seed();
+        ComposerView sv; composer_view(&sv); save_state(&sv);
+        SDL_UnlockMutex(mtx);
+        if (!s_xp) say("experimental off");
+        else if (seed) say("experimental  seed %u", seed);
+        else say("experimental on");
+        return;
+    }
+    if (held[B_SELECT] && (b == B_LEFT || b == B_RIGHT)) {   /* weirdness */
+        select_start_combo = 1;
+        if (!s_xp) { say("select+r1 for experimental"); return; }
+        s_weird += b == B_RIGHT ? 1 : -1;
+        if (s_weird < 0) s_weird = 0;
+        if (s_weird > 10) s_weird = 10;
+        SDL_LockMutex(mtx);
+        composer_set_weird(s_weird);
+        SDL_UnlockMutex(mtx);
+        say("weirdness %d", s_weird);
         return;
     }
     if (held[B_SELECT] && b == B_B) {   /* concert mode on/off */
@@ -361,7 +395,7 @@ int main(int argc, char **argv)
     signal(SIGINT, on_signal);
     setvbuf(stdout, NULL, _IOLBF, 0);
 
-    printf("Conductor v4\n");
+    printf("Conductor v5\n");
     load_config();
     load_state();
     printf("channels: %d %d %d %d %d %d\n", channel[0], channel[1], channel[2], channel[3], channel[4], channel[5]);
@@ -406,12 +440,15 @@ int main(int argc, char **argv)
     composer_set_concert(s_concert);
     composer_set_voices(s_voices);
     composer_set_density(s_density);
+    composer_set_experimental(s_xp);
+    composer_set_weird(s_weird);
     scene_set_brightness(s_bright);
     scene_set_channels(channel);
     try_connect();
     composer_select(s_programme, clock_now());
     scene_init();
-    say("%s", composer_name(s_programme));
+    if (s_xp) say("%.24s  seed %u", composer_name(s_programme), composer_seed());
+    else say("%s", composer_name(s_programme));
 
     SDL_Thread *th = SDL_CreateThread(timing_thread, "timing", NULL);
 
@@ -494,7 +531,10 @@ int main(int argc, char **argv)
         scene_set_help(help_on);
 
         if (mode == MODE_LIVE && view.programme_index != last_prog) {
-            if (last_prog >= 0) say("%s", view.programme);
+            if (last_prog >= 0) {
+                if (view.experimental && view.seed) say("%.24s  seed %u", view.programme, view.seed);
+                else say("%s", view.programme);
+            }
             printf("programme: %s (%s %s)\n", view.programme, view.key, view.mode);
             last_prog = view.programme_index;
             for (int i = 0; i < NSECT && !view.used[selected]; i++) selected = (selected + 1) % NSECT;

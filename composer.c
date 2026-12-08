@@ -21,7 +21,7 @@ static double clampd(double x, double a, double b) { return x < a ? a : x > b ? 
 /* ------------------------------------------------------------------ */
 typedef struct { const char *name; int n; int iv[7]; } Mode;
 enum { M_MAJOR, M_DORIAN, M_PHRYG, M_LYDIAN, M_MIXO, M_MINOR, M_HARMMIN, M_HIJAZ, M_BHAIRAV,
-       M_MAJPENT, M_MINPENT, M_HIRA, M_INSEN, M_PELOG, M_SLENDRO };
+       M_MAJPENT, M_MINPENT, M_HIRA, M_INSEN, M_PELOG, M_SLENDRO, M_WHOLE };
 static const Mode MODES[] = {
     { "major",      7, {0,2,4,5,7,9,11} },
     { "dorian",     7, {0,2,3,5,7,9,10} },
@@ -38,7 +38,15 @@ static const Mode MODES[] = {
     { "in sen",     5, {0,1,5,7,10} },
     { "pelog",      5, {0,1,3,7,8} },
     { "slendro",    5, {0,2,5,7,9} },
+    { "whole tone", 6, {0,2,4,6,8,10} },
 };
+
+/* experimental mode draws on these less usual colours */
+static const int XP_MODES[] = { M_LYDIAN, M_PHRYG, M_HIRA, M_INSEN, M_PELOG, M_BHAIRAV, M_HIJAZ, M_WHOLE, M_DORIAN };
+#define N_XP_MODES (int)(sizeof(XP_MODES) / sizeof(XP_MODES[0]))
+/* the church modes from brightest to darkest: neighbours differ by one note */
+static const int LADDER[] = { M_LYDIAN, M_MAJOR, M_MIXO, M_DORIAN, M_MINOR, M_PHRYG };
+#define N_LADDER 6
 static const char *NOTE_NAMES[12] = { "C","C#","D","Eb","E","F","F#","G","Ab","A","Bb","B" };
 
 /* ------------------------------------------------------------------ */
@@ -322,6 +330,17 @@ static Phrase phr[NSECT];
 static int arp_seq[NSECT][8], arp_len[NSECT]; static long arp_pos[NSECT];
 static int walk_prev = 0;
 
+/* experimental mode */
+static int xp = 0, weird = 5;
+static unsigned piece_seed = 0;
+static int ext_now = E_TRIAD;          /* chord colour of the chord now playing */
+static int key_home = -1, away = 0;    /* a short side-trip to a related key */
+static int xp_grid3[NSECT];            /* section plays on a 3-step grid against the beat */
+typedef struct { int n; int deg[12], dur[12]; } Motif;
+static Motif last_motif[NSECT];        /* last phrase, to answer it reversed or inverted */
+static double XW(void) { return xp ? weird / 10.0 : 0; }
+static const char *piece_title(void);
+
 /* ------------------------------------------------------------------ */
 /* helpers                                                              */
 /* ------------------------------------------------------------------ */
@@ -346,7 +365,7 @@ static int note_deg(int midi)
 /* chord tones as scale-degree offsets from the chord root */
 static int chord_offsets(int *out)
 {
-    switch (P->ext) {
+    switch (ext_now) {
     case E_TRIAD:   out[0] = 0; out[1] = 2; out[2] = 4; return 3;
     case E_SEVENTH: out[0] = 0; out[1] = 2; out[2] = 4; out[3] = 6; return 4;
     case E_NINTH:   out[0] = 0; out[1] = 2; out[2] = 4; out[3] = 6; out[4] = 8; return 5;
@@ -379,14 +398,14 @@ static void chord_name(int deg, char *out, int n)
     const char *q = third == 3 ? "m" : "";
     if (fifth == 6 && third == 3) q = "dim";
     const char *ext = "";
-    switch (P->ext) {
+    switch (ext_now) {
     case E_SEVENTH: ext = (deg_note(deg + 6) - deg_note(deg) + 24) % 12 == 11 ? "maj7" : "7"; break;
     case E_NINTH:   ext = "add9"; break;
     case E_SUS:     ext = (deg & 1) ? "sus4" : "sus2"; q = ""; break;
     case E_QUARTAL: ext = " 4ths"; q = ""; break;
     case E_FIFTHS:  ext = "5"; q = ""; break;
     }
-    if (M()->n == 5) { ext = P->ext == E_FIFTHS ? "5" : ""; }
+    if (M()->n == 5) { ext = ext_now == E_FIFTHS ? "5" : ""; }
     snprintf(out, n, "%s%s%s", NOTE_NAMES[root], q, ext);
 }
 
@@ -498,6 +517,11 @@ static void make_arp(int s)
         for (int i = 0; i < arp_len[s]; i++) arp_seq[s][i] = irand(0, 5);
         return;
     }
+    if (xp && c->pat != 4 && chance(0.25 + 0.6 * XW())) {   /* experimental: 5 or 7 note cycles drift against the bar */
+        arp_len[s] = chance(0.5) ? 5 : 7;
+        for (int i = 0; i < arp_len[s]; i++) arp_seq[s][i] = irand(0, 6);
+        return;
+    }
     if (c->pat == 2) {   /* fixed random figure */
         arp_len[s] = 8;
         for (int i = 0; i < 8; i++) arp_seq[s][i] = irand(0, 6);
@@ -508,14 +532,23 @@ static void make_arp(int s)
 
 static void start_movement(double t, int first)
 {
+    double w = XW();
+    if (key_home >= 0) { key = key_home; key_home = -1; away = 0; }
     if (first) {
         key = irand(0, 11);
         mode_i = P->modes[irand(0, P->nmodes - 1)];
+        if (xp && chance(0.4 + 0.6 * w)) mode_i = XP_MODES[irand(0, N_XP_MODES - 1)];
     } else {
         int r = irand(0, 5);
         if (r == 0) key = (key + 7) % 12;
         else if (r == 1) key = (key + 5) % 12;
         else if (r == 2 && P->nmodes > 1) mode_i = P->modes[irand(0, P->nmodes - 1)];
+        if (xp && chance(0.3 + 0.6 * w)) mode_i = XP_MODES[irand(0, N_XP_MODES - 1)];
+    }
+    ext_now = P->ext;
+    for (int s = 0; s < NSECT; s++) {
+        xp_grid3[s] = xp && weird >= 5 && chance(0.6 * w);
+        last_motif[s].n = 0;
     }
     prog_row = irand(0, 2);
     if (P->prog[prog_row][0] < 0) prog_row = 0;
@@ -541,6 +574,14 @@ static void start_movement(double t, int first)
     }
 }
 
+static const char *piece_title(void)
+{
+    static char title[32];
+    if (!xp || !piece_seed) return P->name;
+    snprintf(title, sizeof(title), "%s exp%d seed%u", P->name, weird, piece_seed);
+    return title;
+}
+
 void composer_select(int p, double t)
 {
     composer_all_off();
@@ -551,7 +592,18 @@ void composer_select(int p, double t)
     state = ST_PLAYING; state_t = t;
     for (int s = 0; s < NSECT; s++) { was_playing[s] = 0; cue_until[s] = 0; }
     intensity = 0.08;
-    mark(MK_PIECE, P->name, t + 0.3);
+    key_home = -1; away = 0;
+    if (xp) {
+        /* a fresh seed per piece: it names the take in recordings and kept pieces */
+        piece_seed = 1000 + rnd() % 9000;
+        rs = piece_seed * 2654435761u ^ (unsigned)(prog_i * 40503 + weird * 977);
+        if (!rs) rs = 1;
+        for (int i = 0; i < 8; i++) rnd();
+        mark(MK_PIECE, piece_title(), t + 0.3);
+    } else {
+        piece_seed = 0;
+        mark(MK_PIECE, P->name, t + 0.3);
+    }
     start_movement(t + 0.3, 1);
 }
 
@@ -568,6 +620,11 @@ int composer_count(void) { return NPROGS; }
 int composer_find(const char *name)
 {
     for (int i = 0; i < NPROGS; i++) if (!strcmp(PROGS[i].name, name)) return i;
+    /* experimental pieces are titled "Night exp6 seed4817" */
+    for (int i = 0; i < NPROGS; i++) {
+        size_t l = strlen(PROGS[i].name);
+        if (!strncmp(PROGS[i].name, name, l) && name[l] == ' ') return i;
+    }
     return -1;
 }
 void composer_look(int i, int *palette, const char **backdrop)
@@ -589,6 +646,7 @@ void composer_next(double t)
 void composer_new_key(double t)
 {
     composer_all_off();
+    key_home = -1; away = 0;
     key = (key + irand(1, 11)) % 12;
     if (P->nmodes > 1 && chance(0.5)) mode_i = P->modes[irand(0, P->nmodes - 1)];
     chord_i = -1; chord_bars_left = 0;
@@ -612,7 +670,8 @@ static double dens_eff(int s)
 static int vel_for(int s, double extra)
 {
     const Sect *c = &P->s[s];
-    double v = c->vlo + (c->vhi - c->vlo) * clampd(0.25 + 0.75 * intensity + extra + 0.15 * (frand() - 0.5), 0, 1);
+    double spread = 0.15 + 0.45 * XW();   /* experimental: wider soft-to-loud contrast */
+    double v = c->vlo + (c->vhi - c->vlo) * clampd(0.25 + 0.75 * intensity + extra + spread * (frand() - 0.5), 0, 1);
     return (int)v;
 }
 static double hold_len(double t) { double l = chord_end_t - t - 0.03; return l < 0.2 ? 0.2 : l; }
@@ -647,7 +706,7 @@ static void write_held(int s, double t)
     case X_DRONE: {
         int root = fit_register(deg_note(chord_deg), c->lo, c->lo + 11);
         play(t, s, root, vel_for(s, 0), hold_len(t));
-        if (P->ext == E_FIFTHS || (intensity > 0.4 && dens_eff(s) > 0.5))
+        if (ext_now == E_FIFTHS || (intensity > 0.4 && dens_eff(s) > 0.5))
             play(t + 0.15, s, fit_register(deg_note(chord_deg + (M()->n == 5 ? 3 : 4)), root + 1, c->hi), vel_for(s, -0.1), hold_len(t) - 0.15);
         break; }
     case X_PEDAL: {
@@ -700,10 +759,47 @@ static void new_phrase(int s)
         double arch = sin(3.14159 * (i + 0.5) / p->n);
         p->vel[i] = vel_for(s, 0.15 * arch - 0.08);
     }
+    if (xp) {
+        double w = XW();
+        Motif *m = &last_motif[s];
+        int span = M()->n;
+        if (m->n >= 3 && chance(0.3 + 0.35 * w)) {
+            /* answer the last phrase: backwards, upside down, or both */
+            int kind = irand(0, 2), pivot = m->deg[0];
+            p->n = m->n;
+            for (int i = 0; i < p->n; i++) {
+                int src = kind == 1 ? i : p->n - 1 - i;
+                int dg = m->deg[src];
+                if (kind >= 1) dg = 2 * pivot - dg;
+                p->deg[i] = dg;
+                p->dur[i] = m->dur[src];
+                p->vel[i] = vel_for(s, 0.15 * sin(3.14159 * (i + 0.5) / p->n) - 0.08);
+            }
+            int shift = d - p->deg[0];
+            for (int i = 0; i < p->n; i++) {
+                p->deg[i] += shift;
+                while (p->deg[i] < lo) p->deg[i] += span;
+                while (p->deg[i] > hi) p->deg[i] -= span;
+            }
+        } else {
+            /* wide leaps that land on a chord tone */
+            for (int i = 1; i < p->n - 1; i++) if (chance(0.2 * w)) {
+                int dg = p->deg[i] + (chance(0.5) ? 1 : -1) * irand(3, 5);
+                for (int k = 0; k < 4 && !is_chord_pc(deg_note(dg)); k++) dg += (k & 1) ? -k - 1 : k + 1;
+                if (dg >= lo && dg <= hi) p->deg[i] = dg;
+            }
+        }
+    }
     /* settle on a chord tone */
     int last = p->deg[p->n - 1];
     for (int k = 0; k < 4 && !is_chord_pc(deg_note(last)); k++) last += (k & 1) ? -k - 1 : k + 1;
     if (last >= lo && last <= hi) p->deg[p->n - 1] = last;
+    if (xp) {
+        Motif *m = &last_motif[s];
+        m->n = p->n;
+        memcpy(m->deg, p->deg, sizeof(int) * p->n);
+        memcpy(m->dur, p->dur, sizeof(int) * p->n);
+    }
     p->i = 0;
     p->next = gstep;
 }
@@ -715,7 +811,7 @@ static void write_melody(int s, double t, int cue)
     if (cue) { p->rest_until = gstep; p->n = 0; }
     if (p->n == 0 || p->i >= p->n) {
         if (p->n && p->i >= p->n) {   /* phrase done: rest */
-            double bars = (1 + frand() * 3) / (dens_eff(s) + 0.25);
+            double bars = (1 + frand() * 3) / (dens_eff(s) + 0.25) * (1 + 1.5 * XW());   /* longer silences */
             p->rest_until = gstep + (long)(bars * steps_per_bar * 0.5);
             p->n = 0;
         }
@@ -770,6 +866,7 @@ static void write_arp(int s, double t, int force)
 {
     const Sect *c = &P->s[s];
     int rate = c->rate > 0 ? c->rate : 2;
+    if (xp_grid3[s] && c->pat != 4 && rate <= 2) rate = 3;   /* experimental: a 3-step grid against the beat */
     if (gstep % rate) return;
     if (!force && !chance(0.5 + 0.5 * dens_eff(s))) { arp_pos[s]++; return; }
     int tones[12], m = arp_tones(s, tones);
@@ -890,8 +987,30 @@ static void advance_chord(double t)
     chord_i = (chord_i + 1) % n;
     chord_deg = P->prog[prog_row][chord_i];
     /* now and then a borrowed chord for colour */
-    if (n > 1 && chance(0.12)) chord_deg = P->prog[prog_row][irand(0, n - 1)];
+    double w = XW();
+    if (n > 1 && chance(0.12 + 0.25 * w)) chord_deg = P->prog[prog_row][irand(0, n - 1)];
     next_chord_deg = P->prog[prog_row][(chord_i + 1) % n];
+    ext_now = P->ext;
+    if (xp) {
+        /* an unexpected chord now and then, always from inside the scale */
+        if (chance(0.2 * w)) chord_deg = irand(1, M()->n - 1);
+        /* open, unresolved colours: stacked fourths or suspensions */
+        if (chance(0.15 + 0.45 * w)) ext_now = chance(0.5) ? E_QUARTAL : E_SUS;
+        /* a short trip to a neighbouring key, which always comes home */
+        if (key_home >= 0) {
+            if (--away <= 0) { key = key_home; key_home = -1; chord_deg = 0; }
+        } else if (chance(0.1 * w)) {
+            key_home = key; key = (key + (chance(0.5) ? 7 : 5)) % 12; away = irand(2, 4);
+        }
+        /* drift one note brighter or darker through the modes */
+        if (chance(0.12 * w)) {
+            for (int i = 0; i < N_LADDER; i++) if (LADDER[i] == mode_i) {
+                int j = i + (chance(0.5) ? 1 : -1);
+                if (j >= 0 && j < N_LADDER) mode_i = LADDER[j];
+                break;
+            }
+        }
+    }
     chord_bars_left = irand(P->bars_lo, P->bars_hi);
     chord_end_t = t + chord_bars_left * steps_per_bar * step_dur;
     { char nm[16]; chord_name(chord_deg, nm, sizeof(nm)); mark(MK_CHORD, nm, t); }
@@ -913,7 +1032,7 @@ static void end_of_movement(double t)
         return;
     }
     movement = 0;
-    mark(MK_PIECE, P->name, t);
+    mark(MK_PIECE, piece_title(), t);
     start_movement(t, 0);
 }
 
@@ -1043,13 +1162,22 @@ void composer_pause(int on, double t)
         next_step_t = t + 0.1;
         step_in_bar = 0;
         chord_bars_left = 0;
-        mark(MK_PIECE, P->name, t);   /* recordings start a new piece here */
+        mark(MK_PIECE, piece_title(), t);   /* recordings start a new piece here */
         char m[64];
         snprintf(m, sizeof(m), "%s %s|%d|%d|%d|%.2f", NOTE_NAMES[key], M()->name, movement + 1, movements, P->meter, tempo);
         mark(MK_MOVEMENT, m, t);
     }
 }
 int composer_paused(void) { return state == ST_PAUSED; }
+
+void composer_set_experimental(int on)
+{
+    xp = on ? 1 : 0;
+    if (!xp) { if (key_home >= 0) key = key_home; key_home = -1; away = 0; for (int s = 0; s < NSECT; s++) xp_grid3[s] = 0; }
+}
+int  composer_experimental(void) { return xp; }
+void composer_set_weird(int level) { weird = level < 0 ? 0 : level > 10 ? 10 : level; }
+unsigned composer_seed(void) { return xp ? piece_seed : 0; }
 
 void composer_crescendo(int on) { cresc = on ? 1 : 0; }
 void composer_density(double d) { user_density = clampd(user_density + d, -0.5, 0.5); }
@@ -1095,6 +1223,7 @@ void composer_view(ComposerView *v)
     v->state = state; v->state_t = state_t;
     v->concert = concert;
     v->density = user_density;
+    v->experimental = xp; v->weird = weird; v->seed = xp ? piece_seed : 0;
     v->now = now_t;
     memcpy(v->score, score, sizeof(score)); v->score_head = score_head;
 }

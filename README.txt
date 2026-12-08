@@ -30,6 +30,20 @@ Select + B               concert mode on/off (moves through programmes)
 Select + Up/Down         screen brightness (0-4), also the Menu button
 Select + Start           quit
 
+EXPERIMENTAL MODE
+Select + R1              experimental mode on/off
+Select + Left/Right      weirdness 0-10 (in experimental mode)
+The same programmes, bent into stranger shapes that still sound good:
+less usual scales that drift one note at a time, open and borrowed
+chords, short trips to a neighbouring key, wide melodic leaps that land
+on chord tones, phrases answered backwards or upside down, 5 and 7
+note cycles against the beat, more silence and more contrast.
+Turning it on starts a fresh piece with its own seed number, shown on
+screen. Kept pieces and recordings are named with the weirdness and
+seed (e.g. "Night exp6 seed4817"), so you know which take is which.
+On screen: ~EXP and the weirdness dots at the top, a teal light, a
+breathing staff and an ensemble drifting slightly off its seats.
+
 KEEPING AND RECORDING
 Select + A               keep this piece (saved to the kept folder,
                          from its start to its end)
